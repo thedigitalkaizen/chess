@@ -183,7 +183,7 @@ body.v3d #view3d{display:block}body.v3d #grid,body.v3d #layer,body.v3d .torch{di
 #cineVig{position:absolute;inset:0;z-index:48;pointer-events:none;opacity:0;border-radius:12px;background:radial-gradient(ellipse at center,transparent 40%,var(--vc,rgba(255,0,0,.5)) 100%)}
 #cineCut{position:absolute;inset:0;z-index:48;pointer-events:none;opacity:0;background:#000;border-radius:12px}
 #cineBig{position:absolute;left:0;right:0;top:38%;z-index:51;text-align:center;pointer-events:none;opacity:0;font:900 clamp(22px,4.6vw,54px)/1 Cinzel,Georgia,serif;color:#fff;letter-spacing:.14em;white-space:nowrap;text-shadow:0 0 26px rgba(255,150,50,.9),0 4px 0 #000,0 0 2px #000}
-#cineBig.hit{color:#ffe1d6;text-shadow:0 0 34px rgba(255,40,20,1),0 4px 0 #000}#cineBig.gold{color:#f7d978;text-shadow:0 0 34px rgba(255,190,60,1),0 5px 0 #3a2400}
+#cineBig.boss{white-space:normal;padding:0 5%;line-height:1.15;color:#fff;font-size:clamp(20px,4.2vw,50px);text-shadow:0 0 30px var(--bc),0 0 60px var(--bc),0 4px 0 #000}#cineBig.hit{color:#ffe1d6;text-shadow:0 0 34px rgba(255,40,20,1),0 4px 0 #000}#cineBig.gold{color:#f7d978;text-shadow:0 0 34px rgba(255,190,60,1),0 5px 0 #3a2400}
 #cineFlash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:49;border-radius:12px}
 #skip{position:absolute;right:12px;top:12px;z-index:52;display:none;min-height:36px;padding:0 14px}.cine #skip{display:block}
 .hint3d{position:absolute;left:12px;bottom:10px;z-index:8;font-size:12px;color:var(--mute);pointer-events:none;display:none}body.v3d .hint3d{display:block}.cine .hint3d{display:none}
@@ -878,6 +878,13 @@ const capBeamM=new T.MeshBasicMaterial({color:0xff3020,transparent:true,opacity:
 for(let i=0;i<64;i++){const q=sqPos(i),m=new T.Mesh(capBeamG,capBeamM);m.position.set(q.x,1.2,q.z);m.visible=false;scene.add(m);CAPB.push(m)}
 const selRing=new T.Mesh(ringG,new T.MeshBasicMaterial({map:runeGold,transparent:true,depthWrite:false}));selRing.rotation.x=-PI/2;selRing.position.y=.016;selRing.visible=false;selRing.renderOrder=3;scene.add(selRing);
 const selBeam=new T.Mesh(new T.CylinderGeometry(.34,.42,2.6,32,1,true),new T.MeshBasicMaterial({color:0xffc84a,transparent:true,opacity:.13,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));selBeam.visible=false;scene.add(selBeam);
+/* campaign boss aura: a rune circle, light column and coloured light that follow the enemy king */
+const auraTex={},aura=new T.Mesh(capG,new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending}));aura.rotation.x=-PI/2;aura.position.y=.02;aura.visible=false;aura.renderOrder=3;scene.add(aura);
+const auraBeam=new T.Mesh(new T.CylinderGeometry(.36,.52,3.4,32,1,true),new T.MeshBasicMaterial({transparent:true,opacity:.12,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));auraBeam.visible=false;scene.add(auraBeam);
+const auraL=new T.PointLight(0xffffff,0,3.4,2);scene.add(auraL);
+let bossCol=null,rage=0,rageWant=0,ruin=null;
+function setAura(c){bossCol=c;if(!c){aura.visible=auraBeam.visible=false;auraL.intensity=0;return}const k='#'+c.toString(16).padStart(6,'0');if(!auraTex[k])auraTex[k]=runeTex(k);
+  aura.material.map=auraTex[k];aura.material.needsUpdate=true;auraBeam.material.color.setHex(c);auraL.color.setHex(c)}
 const tgt=new T.Mesh(ringG,new T.MeshBasicMaterial({map:runeGreen,transparent:true,depthWrite:false}));tgt.rotation.x=-PI/2;tgt.visible=false;tgt.renderOrder=3;scene.add(tgt);
 const OVC={last:[0xffc23c,.38],sel:[0xffd84a,.35],hint:[0xffa820,.55],good:[0x2fd27a,.65],bad:[0xff3b3b,.65],chk:[0xff1e1e,.6],dng:[0xff2a2a,.32]};
 const ovState=Array(64).fill('');
@@ -940,6 +947,12 @@ function step(now){
   if(tgt.visible){tgt.scale.setScalar(.9+.1*pulse);tgt.rotation.z=time*.8}
   for(let i=0;i<64;i++){if(DOT[i].visible){const k=1+.14*Math.sin(time*5-((i&7)+(i>>3))*.6);DOT[i].scale.setScalar(k);DOT[i].position.y=.03+.02*(k-1);GLOW[i].scale.setScalar(.55+.2*k)}
     if(RING[i].visible){RING[i].rotation.z=-time*1.2;RING[i].scale.setScalar(.95+.06*Math.sin(time*7))}}
+  rage+=(rageWant-rage)*Math.min(1,dt*2);
+  if(bossCol){let k=null;for(const g of pieces.children)if(g.userData.p==='k'){k=g;break}
+    if(k&&k.userData.top<.5){aura.visible=auraBeam.visible=true;aura.position.x=auraBeam.position.x=auraL.position.x=k.position.x;aura.position.z=auraBeam.position.z=auraL.position.z=k.position.z;
+      aura.rotation.z=time*(.6+rage*2.4);aura.scale.setScalar(1+.05*Math.sin(time*3)+rage*.3+(rage>.3?.06*Math.sin(time*19):0));auraBeam.position.y=1.7;auraBeam.scale.set(1+rage*.4,1,1+rage*.4);
+      auraBeam.material.opacity=.07+.05*pulse+rage*.12;auraL.position.y=1.3;auraL.intensity=1.1+rage*2.6+.4*pulse}
+    else{aura.visible=auraBeam.visible=false;auraL.intensity=0}}
   if(selRing.visible){selRing.rotation.z=time*1.4;selBeam.scale.set(1,1+.08*Math.sin(time*4),1);selBeam.material.opacity=.1+.05*pulse}
   yawNow+=(flipWant-yawNow)*Math.min(1,dt*3.5);
   if(cine){cam.position.copy(cineCam.pos);camLook.copy(cineCam.look)}else{orbit(cam.position);camLook.copy(view.look)}
@@ -969,8 +982,9 @@ new ResizeObserver(()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)r
 const R={active:true};
 R.draw=o=>{
   flipWant=o.flip?PI:0;board.material=boardMat[o.coords===false?1:0];
-  const b=o.b||[];
-  for(let i=0;i<64;i++){const p=b[i]||'',g=P[i];if(g&&!g.userData.busy&&g.userData.p!==p){removePiece(g);P[i]=null}if(p&&!P[i])P[i]=addPiece(p,i)}
+  const b=o.b||[];if((o.boss||null)!==bossCol)setAura(o.boss||null);rageWant=o.rage?1:0;
+  const skip=ruin&&ruin.key===b.join(',')?ruin.c:null;
+  for(let i=0;i<64;i++){const p=b[i]||'',g=P[i];if(g&&!g.userData.busy&&g.userData.p!==p){removePiece(g);P[i]=null}if(p&&!P[i]&&!(skip&&Chess.col(p)===skip))P[i]=addPiece(p,i)}
   const mood=FX.mood&&Date.now()<FX.until?FX.mood:null;
   const mateK=o.mate?b.indexOf(o.mate==='w'?'K':'k'):-1,chkK=o.check?b.indexOf(o.check==='w'?'K':'k'):-1;
   for(let i=0;i<64;i++){const g=P[i];if(!g)continue;const u=g.userData,c=Chess.col(u.p);let e='n';
@@ -1082,6 +1096,77 @@ R.mate=async i=>{
   await move(V(q.x*.3+sd.x*2,8.5,q.z*.3+sd.z*2+3),V(q.x*.5,0,q.z*.5),42,0,2200,eio,true);
   g.userData.star=false;await cineOff();
 };
+
+/* ---------- campaign boss cinematics ---------- */
+const rgbaOf=(c,a)=>`rgba(${c>>16&255},${c>>8&255},${c&255},${a})`;
+const findP=p=>P.findIndex(g=>g&&g.userData.p===p);
+function bossText(t,c,ms){const e=$id('cineBig');if(e)e.style.setProperty('--bc',rgbaOf(c,1));bigText(t,'boss',ms)}
+R.bossIntro=async o=>{
+  const ki=findP('k'),g=P[ki];if(!g)return;cineOn();setAura(o.color);g.userData.star=true;
+  const q=sqPos(ki),f=g.userData.face,fr=V(Math.sin(f),0,Math.cos(f)),pz=sqPos(8).z;
+  /* SHOT 1: the hall, from high behind the enemy lines */
+  SFX.boom();setTimeout(()=>SFX.gong(),300);vig(rgbaOf(o.color,.55),1800);
+  cut(V(-1.5,8.5,pz-9),V(0,0,pz+1),50,.04);bigText('FLOOR '+o.floor+' OF '+o.total,'',1900);setSub('THE STONE TOWER');
+  await move(V(1.2,3.4,pz-6.4),V(0,.7,pz+.5),40,-.02,2300,eio,true);
+  /* SHOT 2: low tracking shot down the enemy front line, the army stomping */
+  setSub('THE ARMY OF '+o.name.toUpperCase());
+  for(const p of pieces.children)if(Chess.col(p.userData.p)==='b')p.userData.emo='h';
+  const thump=setInterval(()=>{SFX.move();R.shake(.04)},260);
+  await tween(2300,p=>{const x=-4.8+9.6*p;cineCam.pos.set(x,.55,pz+2.4);cineCam.look.set(x+1.2,.8,pz-.4);cineCam.fov=36;cineCam.roll=.05*Math.sin(p*PI)},lin,true);
+  clearInterval(thump);for(const p of pieces.children)if(Chess.col(p.userData.p)==='b')p.userData.emo='a';
+  /* SHOT 3: the boss, vertigo push-in while it grows and its aura flares */
+  const hy=Math.max(1.1,new T.Box3().setFromObject(g).max.y*.8);
+  cut(V(q.x+fr.x*4.6,hy,q.z+fr.z*4.6),V(q.x,hy,q.z),13,0);setSub('');SFX.heart();setTimeout(()=>SFX.heart(),600);
+  const grow=tween(2000,p=>g.scale.setScalar(PSC*(1+.28*Math.sin(Math.min(1,p*1.6)*PI/2))),eout,true);
+  await move(V(q.x+fr.x*2.3,hy*1.05,q.z+fr.z*2.3),V(q.x,hy*1.12,q.z),46,.06,2000,eio,true);
+  rageWant=1;SFX.boom();R.shake(.22);flashScreen();vig(rgbaOf(o.color,.7),1600);dustAt(V(q.x,0,q.z),1.2);
+  bossText(o.name.toUpperCase(),o.color,2900);setSub(o.title.toUpperCase());
+  await grow;bubble(ki,o.quote);await twait(1900);
+  g.scale.setScalar(PSC);rageWant=0;
+  /* SHOT 4: reverse angle, your army answers */
+  const K=sqPos(findP('K'));
+  cut(V(K.x+.9,.6,K.z+2.4),V(0,.9,-1.5),38,-.04);setSub('YOUR ARMY STANDS READY');
+  for(const p of pieces.children)if(Chess.col(p.userData.p)==='w')p.userData.emo='a';
+  await move(V(K.x*.4,2.4,K.z+4.4),V(0,.5,-1),42,0,1500,eio,true);
+  g.userData.star=false;bigText('FIGHT!','gold',1300);SFX.gong();await cineOff();
+};
+R.bossRage=async o=>{
+  const ki=findP('k'),g=P[ki];if(!g)return;cineOn();g.userData.star=true;
+  const q=sqPos(ki),f=g.userData.face,fr=V(Math.sin(f),0,Math.cos(f)),sd=V(fr.z,0,-fr.x);
+  /* low angle looking up at the boss */
+  cut(V(q.x+fr.x*1.7+sd.x*.5,.3,q.z+fr.z*1.7+sd.z*.5),V(q.x,1.35,q.z),34,.1);setSub('');
+  SFX.heart();setTimeout(()=>SFX.heart(),420);setTimeout(()=>SFX.heart(),760);
+  await tween(900,p=>{g.position.x=q.x+(Math.random()-.5)*.06*p;g.position.z=q.z+(Math.random()-.5)*.06*p},lin,true);
+  rageWant=1;SFX.boom();R.shake(.3);flashScreen();vig('rgba(255,30,20,.75)',1800);dustAt(V(q.x,0,q.z),1.4);
+  bossText(o.name.toUpperCase()+' IS ENRAGED',0xff3a2a,2400);bubble(ki,o.line);
+  await move(V(q.x+fr.x*1.05,.9,q.z+fr.z*1.05),V(q.x,1.4,q.z),46,-.08,1700,eio,true);
+  g.userData.star=false;await cineOff();
+};
+R.bossEnd=async o=>{
+  const ki=findP('k'),g=P[ki];ruin={key:o.b.join(','),c:'b'};cineOn();
+  const q=ki>=0?sqPos(ki):{x:0,z:-3};
+  /* the fallen boss crumbles */
+  cut(V(q.x+1.8,.5,q.z+1.9),V(q.x+.2,.4,q.z),32,-.06);setSub(o.name.toUpperCase()+' HAS FALLEN');
+  await twait(800);
+  if(g){P[ki]=null;shatter(g,2.4)}SFX.smash();SFX.boom();flashScreen();vig(rgbaOf(o.color,.7),1600);setAura(null);
+  /* camera cranes away while the whole enemy army turns to rubble */
+  const crane=move(V(0,7.5,6.5),V(0,0,-2.2),44,0,3600,eio,true);
+  await twait(500);
+  const rest=[];for(let i=0;i<64;i++){const p=P[i];if(p&&Chess.col(p.userData.p)==='b')rest.push(i)}
+  rest.sort((a,b)=>{const A=sqPos(a),B=sqPos(b);return Math.hypot(A.x-q.x,A.z-q.z)-Math.hypot(B.x-q.x,B.z-q.z)});
+  bossText(o.name.toUpperCase()+' DEFEATED',0xffd24a,3200);
+  for(const p of pieces.children)if(Chess.col(p.userData.p)==='w')p.userData.emo='h';
+  for(const i of rest){const p=P[i];if(!p)continue;P[i]=null;shatter(p,.75);if(rest.indexOf(i)%2===0)SFX.smash();await twait(130)}
+  setSub('FLOOR '+o.floor+' CLEARED');await crane;await twait(600);await cineOff();
+};
+R.bossWin=async o=>{
+  const ki=findP('k'),g=P[ki];if(!g)return;cineOn();g.userData.star=true;
+  const q=sqPos(ki),f=g.userData.face,fr=V(Math.sin(f),0,Math.cos(f));
+  cut(V(q.x+fr.x*1.6,.45,q.z+fr.z*1.6),V(q.x,1.3,q.z),36,.08);g.userData.emo='h';rageWant=1;
+  SFX.boom();vig('rgba(255,30,20,.7)',2000);bossText('DEFEATED','',2200);bubble(ki,o.line);
+  await move(V(q.x+fr.x*3.2,2.2,q.z+fr.z*3.2),V(q.x,1,q.z),40,0,2400,eio,true);
+  rageWant=0;g.userData.star=false;await cineOff();
+};
 requestAnimationFrame(frame);
 return R;
 }
@@ -1122,14 +1207,14 @@ function plNew(you,mode,stage){PL.gen++;if(mode)PL.mode=mode;if(stage!==undefine
   Object.assign(PL,{s:Chess.parse(camp?CAMP[PL.stage].fen:START),hist:[],sans:[],last:null,you:PL.mode==='friend'?'w':you,sel:-1,over:'',flag:'',busy:false,thinking:false,combo:0,hint:null,quiet:0,msg:'',undos:0,hints:0,recId:null,anim:false,
     clk:tc.m?{w:tc.m*60000,b:tc.m*60000,inc:tc.i*1000}:null});
   if(camp)PL.msg=CAMP[PL.stage].n+': "'+CAMP[PL.stage].q+'"';
-  plSave();playView();fxText(camp?CAMP[PL.stage].n.toUpperCase():PL.mode==='friend'?'DUEL!':'FIGHT!');SFX.gong();setMood({w:'a',b:'a'},1200);if(PL.you!==PL.s.t)setTimeout(cpuMove,900)}
+  plSave();playView();if(camp)bossIntro();else{fxText(PL.mode==='friend'?'DUEL!':'FIGHT!');SFX.gong()}setMood({w:'a',b:'a'},1200);if(PL.you!==PL.s.t)setTimeout(cpuMove,900)}
 function plEnd(){const s=PL.s;if(!Chess.legal(s).length)return Chess.inCheck(s)?(s.t===PL.you?'lose':'win'):'stalemate';
   const f=Chess.fen(s);if(PL.hist.filter(x=>Chess.fen(x)===f).length>=2)return'repetition';if(PL.quiet>=100)return'fifty';
   const rest=s.b.filter(p=>p&&p.toLowerCase()!=='k');if(!rest.length||(rest.length===1&&'nbNB'.includes(rest[0])))return'material';return''}
 async function plCommit(m,who){
   const g0=PL.gen;
   const s=PL.s,p=s.b[m.from],capP=m.ep?s.b[(m.from>>3)*8+(m.to&7)]:s.b[m.to];
-  PL.anim=true;if(cur==='play')await animMove(m,s.b,who==='cpu'&&capP?{taunt:pick(TAUNT)}:{});PL.anim=false;if(g0!==PL.gen)return;
+  PL.anim=true;if(cur==='play')await animMove(m,s.b,who==='cpu'&&capP?{taunt:pick(PL.mode==='camp'?CAMP[PL.stage].tt:TAUNT)}:{});PL.anim=false;if(g0!==PL.gen)return;
   PL.sans.push(Chess.san(s,m));PL.hist.push(s);PL.s=Chess.make(s,m);PL.last=[m.from,m.to];PL.hint=null;
   PL.quiet=capP||p.toLowerCase()==='p'?0:PL.quiet+1;PL.over=plEnd();if(PL.clk&&!PL.over)PL.clk[Chess.col(p)]+=PL.clk.inc;if(PL.mode==='friend'&&!PL.over)PL.you=PL.s.t;
   if(capP&&capP.toLowerCase()==='q'&&who==='you'&&PL.mode!=='friend')flag('queen');if(PL.msg&&PL.mode==='camp')PL.msg='';
@@ -1137,9 +1222,10 @@ async function plCommit(m,who){
   if(capP&&here){if(who==='you'){PL.combo++;fxText(PL.combo>=4?'UNSTOPPABLE!':PL.combo===3?'TRIPLE SMASH!':PL.combo===2?'DOUBLE SMASH!':pick(HITS))}else{PL.combo=0;fxText(pick(OUCH),'bad')}
     setMood({[Chess.col(p)]:'h',[Chess.opp(Chess.col(p))]:'s'},1000)}
   else if(who==='you'&&!capP)PL.combo=0;
+  if(PL.mode==='camp'&&here&&!PL.over){await bossBeat(who,capP,chk);if(g0!==PL.gen)return}
   if((PL.over==='win'||PL.over==='lose')&&here)await mateCine(PL.s.b.indexOf(PL.s.t==='w'?'K':'k'));
   if(g0!==PL.gen)return;
-  if(PL.over)onGameEnd(here);
+  if(PL.over){await onGameEnd(here);if(g0!==PL.gen)return}
   else if(chk&&here){setTimeout(()=>{fxText('CHECK!',PL.s.t===PL.you?'bad':'');SFX.check()},capP?650:0)}
   plSave();if(here)playView();
 }
@@ -1163,7 +1249,7 @@ function playView(){
   const s=PL.s,fr=PL.mode==='friend',camp=PL.mode==='camp'?CAMP[PL.stage]:null,dots=new Set();if(PL.sel>=0)for(const m of Chess.legal(s))if(m.from===PL.sel)dots.add(m.to);
   const flip=fr?st.turnBoard!==false&&PL.you==='b':PL.you==='b';
   const mate=PL.over==='win'||PL.over==='lose'?s.t:null,chk=!mate&&!PL.over&&Chess.inCheck(s)?s.t:null,w=winner();
-  draw({b:s.b,flip,sel:PL.sel,last:PL.last,dots,hint:PL.hint?PL.hint[0]:-1,hint2:PL.hint?PL.hint[1]:-1,mate,check:chk,auto:true});
+  draw({b:s.b,flip,sel:PL.sel,last:PL.last,dots,hint:PL.hint?PL.hint[0]:-1,hint2:PL.hint?PL.hint[1]:-1,mate,check:chk,auto:true,boss:camp?camp.c:null,rage:!!PL.raged});
   const foe=camp?camp.n:'The computer';
   const msg=PL.over?overText():PL.thinking?foe+' is plotting the next move...':fr?(PL.msg||W(s.t)+(chk?' is in check! Save the king.':' to move. Pass the device.')):s.t===PL.you?(chk?'Check! Get your king out of danger.':PL.msg||'Your move. Trembling pieces are under attack.'):foe+' to move.';
   const cls=PL.over?(w&&(fr||w===PL.you)?'ok':w?'no':''):PL.thinking?'think':'';
@@ -1369,14 +1455,14 @@ const MODES={play:[playView,playSq],tactics:[tacticsView,tacticsSq],review:[tact
 /* ================= new modes: campaign, openings, puzzle rush, replay + review, trophies ================= */
 const TC=[{n:'No clock',m:0,i:0},{n:'Bullet 1+0',m:1,i:0},{n:'Blitz 3+2',m:3,i:2},{n:'Blitz 5+0',m:5,i:0},{n:'Rapid 10+0',m:10,i:0}];
 const CAMP=[
- {n:'The Gate Squire',t:'Guard of the outer wall',q:'Nobody gets past me. Probably.',fen:'rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -',o:{depth:1,noise:220},d:'Starts without a queen'},
- {n:'Old Lantern Monk',t:'Keeper of the candles',q:'I play slowly. I lose slowly.',fen:'1nbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQk -',o:{depth:1,noise:140},d:'Starts without a rook'},
- {n:'The Twin Archers',t:'Wardens of the long halls',q:'Two bishops. Two eyes. No mercy.',fen:START,o:{depth:1,noise:90},d:'Full army, careless'},
- {n:'Lady Ivy',t:'Gardener of traps',q:'Every flower here has thorns.',fen:START,o:{depth:2,noise:60},d:'Sets simple traps'},
- {n:'The Iron Bishop',t:'Voice of the high chapel',q:'Kneel, or be moved.',fen:START,o:{depth:2,noise:22},d:'Rarely blunders'},
- {n:'Captain Thorn',t:'Commander of the stair',q:'My soldiers do not retreat.',fen:START,o:{depth:3,time:1200,noise:10},d:'Sees three moves deep'},
- {n:'The Grey Queen',t:'Ruler of the upper keep',q:'You have climbed far. Fall from here.',fen:START,o:{depth:4,time:2000,noise:4},d:'Strong and patient'},
- {n:'The Stone King',t:'Throne at the top of the tower',q:'A thousand challengers. A thousand statues.',fen:START,o:{depth:6,time:2800},d:'The final battle'}];
+ {n:'The Gate Squire',c:0x5fa8ff,rage:'Hey! That was my favourite piece!',win:'Ha! The gate holds!',tt:['Halt! Who goes there?','Gate duty is the best duty!','Ha, got one!'],t:'Guard of the outer wall',q:'Nobody gets past me. Probably.',fen:'rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -',o:{depth:1,noise:220},d:'Starts without a queen'},
+ {n:'Old Lantern Monk',c:0xffa53a,rage:'You have blown out my candles. Now feel the fire.',win:'Patience always wins.',tt:['Slowly... slowly...','The flame sees all.','Breathe in. Take a piece.'],t:'Keeper of the candles',q:'I play slowly. I lose slowly.',fen:'1nbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQk -',o:{depth:1,noise:140},d:'Starts without a rook'},
+ {n:'The Twin Archers',c:0x9dff6a,rage:'You hit one of us. Now face both!',win:'Two arrows. One target. You.',tt:['Bullseye!','Left flank, now!','You never saw it coming.'],t:'Wardens of the long halls',q:'Two bishops. Two eyes. No mercy.',fen:START,o:{depth:1,noise:90},d:'Full army, careless'},
+ {n:'Lady Ivy',c:0xd06bff,rage:'You tore up my garden. The thorns are awake.',win:'Every garden needs fertiliser.',tt:['Mind the thorns, dear.','Oh, did you step in that?','Lovely. Mine now.'],t:'Gardener of traps',q:'Every flower here has thorns.',fen:START,o:{depth:2,noise:60},d:'Sets simple traps'},
+ {n:'The Iron Bishop',c:0xc8d6f0,rage:'Heresy! The chapel bells ring for you!',win:'Kneel, as I told you.',tt:['Repent!','The diagonal is holy ground.','Confess your blunders.'],t:'Voice of the high chapel',q:'Kneel, or be moved.',fen:START,o:{depth:2,noise:22},d:'Rarely blunders'},
+ {n:'Captain Thorn',c:0xff5a3a,rage:'NO RETREAT! ALL UNITS, CHARGE!',win:'Another flag on my wall.',tt:['Forward, march!','Hold the line!','That is how soldiers fight.'],t:'Commander of the stair',q:'My soldiers do not retreat.',fen:START,o:{depth:3,time:1200,noise:10},d:'Sees three moves deep'},
+ {n:'The Grey Queen',c:0x9b8cff,rage:'You dare? I will turn this tower to dust with you in it.',win:'Back to the bottom of the stairs.',tt:['How quaint.','You climbed all this way for this?','Checkmate is only a matter of time.'],t:'Ruler of the upper keep',q:'You have climbed far. Fall from here.',fen:START,o:{depth:4,time:2000,noise:4},d:'Strong and patient'},
+ {n:'The Stone King',c:0xffd24a,rage:'A thousand years I have not felt this. ANGER.',win:'One more statue for my hall.',tt:['Bow.','I am the tower.','Your army crumbles.'],t:'Throne at the top of the tower',q:'A thousand challengers. A thousand statues.',fen:START,o:{depth:6,time:2800},d:'The final battle'}];
 const OPEN=[
  {k:'italian',n:'Italian Game',side:'w',line:'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb4+',idea:'Develop fast, aim the bishop at f7, then strike the centre with c3 and d4.'},
  {k:'ruy',n:'Ruy Lopez',side:'w',line:'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6',idea:'Pressure the knight that guards e5, castle early, then build slowly.'},
@@ -1389,6 +1475,15 @@ const OPEN=[
 const CUP='<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="cupg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1b8"/><stop offset=".5" stop-color="#f0c45a"/><stop offset="1" stop-color="#9a6516"/></linearGradient></defs><path d="M14 9H7v3a7 7 0 0 0 8 7M34 9h7v3a7 7 0 0 1-8 7" fill="none" stroke="#e0b04a" stroke-width="3"/><path d="M14 6h20v10a10 10 0 0 1-20 0z" fill="url(#cupg)"/><path d="M18 9v6a6 6 0 0 0 3 5" stroke="#fff8dc" stroke-width="2" fill="none" opacity=".7"/><rect x="21" y="25" width="6" height="8" fill="#c48a2c"/><rect x="14" y="33" width="20" height="6" rx="2" fill="url(#cupg)"/></svg>';
 const starStr=n=>'<span class="stars" aria-label="'+n+' of 3 stars">'+'★'.repeat(n)+'<i>'+'★'.repeat(3-n)+'</i></span>';
 const W=c=>c==='w'?'White':'Black';
+const matDiff=b=>b.reduce((t,p)=>p?t+(Chess.col(p)==='b'?1:-1)*Chess.VAL[p.toLowerCase()]:t,0);
+const bossFX=()=>use3d()&&st.cine&&!REDUCED&&cur==='play';
+async function bossIntro(){const c=CAMP[PL.stage],g=PL.gen;PL.raged=false;PL.d0=matDiff(PL.s.b);
+  if(bossFX()){PL.busy=true;playView();await R3.bossIntro({name:c.n,title:c.t,quote:c.q,floor:PL.stage+1,total:CAMP.length,color:c.c});if(g!==PL.gen)return;PL.busy=false;playView()}
+  else{fxText(c.n.toUpperCase());SFX.gong();setTimeout(()=>bubble(PL.s.b.indexOf('k'),c.q),700)}}
+async function bossBeat(who,capP,chk){const c=CAMP[PL.stage],bk=PL.s.b.indexOf('k');if(PL.d0===undefined)PL.d0=matDiff((PL.hist[0]||PL.s).b);
+  if(!PL.raged&&matDiff(PL.s.b)<=PL.d0-5){PL.raged=true;
+    if(bossFX()){await wait(300);await R3.bossRage({name:c.n,line:c.rage})}else{fxText(c.n.toUpperCase()+' IS ENRAGED','bad');bubble(bk,c.rage)}return}
+  if(who==='cpu'&&chk&&bk>=0)setTimeout(()=>bubble(bk,pick(c.tt)),capP?700:250)}
 const fmtT=ms=>{ms=Math.max(0,ms);if(ms<10000)return(ms/1000).toFixed(1);const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const sanFind=(s,san)=>Chess.legal(s).find(m=>Chess.san(s,m).replace(/[+#]/g,'')===san.replace(/[+#]/g,''));
 
@@ -1446,13 +1541,15 @@ function overText(){const w=winner(),fr=PL.mode==='friend';
   if(fr&&w)return`Checkmate! ${W(w)} wins.`;
   if(PL.mode==='camp'&&w){const c=CAMP[PL.stage];return w===PL.you?`Victory! ${c.n} is turned to stone.`:`${c.n} wins this time. Undo and try another idea, or fight again.`}
   return OVER[PL.over]}
-function onGameEnd(here){const w=winner(),fr=PL.mode==='friend';
+async function onGameEnd(here){const w=winner(),fr=PL.mode==='friend';
   if(!fr&&w===PL.you){st.wins++;stats();if(PL.mode==='cpu'&&st.lv>=2)flag('beatHard');if(PL.mode==='cpu'&&st.lv>=3)flag('beatCrazy');if(PL.clk)flag('blitz')}
   if(fr)flag('friend');
   if(PL.mode==='camp'&&w===PL.you){const k=PL.stage,s=1+(!(PL.undos||0)&&!(PL.hints||0)?1:0)+(PL.sans.length<=60?1:0);
     st.campStars=st.campStars||{};st.campStars[k]=Math.max(st.campStars[k]||0,s);st.camp=Math.max(st.camp||0,k+1);PL.stars=s}
   recordGame();save();
   if(!here)return;
+  if(PL.mode==='camp'&&w){const c=CAMP[PL.stage],o={name:c.n,floor:PL.stage+1,color:c.c,line:c.win,b:PL.s.b};
+    if(bossFX())await(w===PL.you?R3.bossEnd(o):R3.bossWin(o));else if(w!==PL.you)bubble(PL.s.b.indexOf('k'),c.win)}
   if(!w){fxText('DRAW','cool');SFX.gong();return}
   if(fr||w===PL.you){fxText(PL.over==='flag'?'TIME!':PL.mode==='camp'?'VICTORY!':'CHECKMATE!');SFX.win();confetti();setMood({[w]:'h'},4000)}
   else{fxText(PL.over==='flag'?'FLAG FELL':'CHECKMATED','bad');SFX.lose();setMood({[w]:'h'},4000)}}
