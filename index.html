@@ -760,7 +760,7 @@ function stoneTex(base,dk,lt,veins){return ctex(cvs(1024,(g,n)=>{g.fillStyle=bas
   g.filter='none';for(let k=0;k<26000;k++){g.globalAlpha=rnd()*.22;g.fillStyle=rnd()<.55?dk:lt;const z=.7+rnd()*1.8;g.fillRect(rnd()*n,rnd()*n,z,z)}g.globalAlpha=1}),true)}
 const grainT=ctex(cvs(512,(g,n)=>{g.fillStyle='#808080';g.fillRect(0,0,n,n);for(let k=0;k<30000;k++){g.globalAlpha=rnd()*.5;g.fillStyle=rnd()<.5?'#000':'#fff';g.fillRect(rnd()*n,rnd()*n,1+rnd()*1.5,1+rnd()*1.5)}}));
 const brickT=ctex(cvs(512,(g,n)=>{g.fillStyle='#777';g.fillRect(0,0,n,n);const rows=10,bw=n/6;for(let i=0;i<rows;i++){const y=i*n/rows,off=i%2?bw/2:0;for(let j=-1;j<7;j++){const v=110+rnd()*60|0;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(j*bw+off+3,y+3,bw-6,n/rows-6)}}}));brickT.repeat.set(4,2);
-const pW=stoneTex('#e4ded2','#8f887b','#fbf8f2',26),pB=stoneTex('#2c3346','#0e1119','#5d6a88',18);
+const pW=stoneTex('#e7dcc5','#8a7f6a','#fbf6ea',26),pB=stoneTex('#2c3346','#0e1119','#5d6a88',18);
 let envTex=null;try{const es=new T.Scene();es.background=new T.Color(0x0a0d18);const add=(c,x,y,z,w,h)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:c,side:T.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);es.add(m)};
   add(0xffb070,-6,3,5,4,4);add(0x8fa8ff,6,5,-6,6,3);add(0xffffff,0,9,0,6,6);add(0xff7a30,5,1,4,2,2);envTex=new T.PMREMGenerator(renderer).fromScene(es,.04).texture}catch(e){}
 function rimify(m,color,str){m.onBeforeCompile=s=>{s.uniforms.rimC={value:new T.Color(color)};s.uniforms.rimS={value:str};
@@ -784,13 +784,18 @@ const rimL2=new T.DirectionalLight(0xffb070,.6);rimL2.position.set(-6,4,9);scene
 const pieces=new T.Group();scene.add(pieces);
 const P=Array(64).fill(null);
 const sqPos=i=>({x:(i&7)-3.5,z:(i>>3)-3.5});
+function outlineMat(color,th){const m=new T.MeshBasicMaterial({color,side:T.BackSide});
+  m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','vec3 transformed = position + normalize(normal) * '+th.toFixed(4)+';')};m.customProgramCacheKey=()=>'ol'+th;return m}
+const olW=outlineMat(0x1a120a,.016),olB=outlineMat(0xaec4ff,.013),PSC=.84;
 function addPiece(p,i){const t=p.toLowerCase(),w=p!==t,tp=TPL[t],g=new T.Group(),mats=[];
   const mk=(geo,mat)=>{const m=new T.Mesh(geo,mat);m.castShadow=true;m.receiveShadow=true;g.add(m)};
   const mat=pieceMat(w,false);mats.push(mat);mk(tp.main,mat);
   if(tp.brick){const bm=pieceMat(w,true);mats.push(bm);mk(tp.brick,bm)}
   if(tp.dark)mk(tp.dark,w?darkW:darkB);
-  g.rotation.order='YXZ';g.userData={p,sq:i,mat,mats,emo:'n',face:w?PI:0,busy:false,ph:rnd()*10,top:0,sel:false,star:false};
-  const q=sqPos(i);g.position.set(q.x,0,q.z);g.rotation.y=g.userData.face;pieces.add(g);return g}
+  for(const k of['main','brick','dark'])if(tp[k]){const o=new T.Mesh(tp[k],w?olW:olB);o.castShadow=false;o.receiveShadow=false;g.add(o)}
+  g.scale.setScalar(PSC);
+  g.rotation.order='YXZ';g.userData={p,sq:i,mat,mats,emo:'n',face:w?PI:0,busy:false,ph:rnd()*10,top:0,sel:false,star:false,yaw:w?PI:0};
+  const q=sqPos(i);g.position.set(q.x,0,q.z);g.userData.yaw=Math.atan2(cam.position.x-q.x,cam.position.z-q.z);g.rotation.y=g.userData.yaw;pieces.add(g);return g}
 function removePiece(g){pieces.remove(g)}
 
 /* square overlays */
@@ -804,7 +809,7 @@ const OVC={last:[0xffc23c,.38],sel:[0xffd84a,.6],hint:[0xffa820,.55],good:[0x2fd
 const ovState=Array(64).fill('');
 
 /* camera */
-const view={yaw:0,pitch:.86,rad:14.2,look:new T.Vector3(0,.1,.75)};let yawNow=0,flipWant=0,shakeAmt=0;
+const view={yaw:0,pitch:.98,rad:13.3,look:new T.Vector3(0,0,.55)};let yawNow=0,flipWant=0,shakeAmt=0;
 const camLook=new T.Vector3();
 function orbit(out){const y=view.yaw+yawNow;out.set(view.look.x+view.rad*Math.cos(view.pitch)*Math.sin(y),view.look.y+view.rad*Math.sin(view.pitch),view.look.z+view.rad*Math.cos(view.pitch)*Math.cos(y));return out}
 let cine=false,fast=false,speed=1;const cineCam={pos:new T.Vector3(),look:new T.Vector3(),fov:40,roll:0};
@@ -854,7 +859,8 @@ function step(now){
     else if(u.emo==='a'){rx=.1+Math.sin(time*6+u.ph)*.07}
     u.top=u.emo==='x'?Math.min(1,u.top+dt*1.6):Math.max(0,u.top-dt*3);
     const tp=eio(u.top);rz+=tp*1.42;y+=tp*.3;x+=tp*.25;
-    g.position.set(x,y,z);g.rotation.set(rx,u.face,rz);for(const mm of u.mats)mm.emissive.setHex(u.sel?0x6a4a10:0)}
+    {const want=cine?u.face:Math.atan2(cam.position.x-x,cam.position.z-z);let d=want-u.yaw;while(d>PI)d-=TAU;while(d<-PI)d+=TAU;u.yaw+=d*Math.min(1,dt*5)}
+    g.position.set(x,y,z);g.rotation.set(rx,u.yaw,rz);for(const mm of u.mats)mm.emissive.setHex(u.sel?0x6a4a10:0)}
   const pulse=.55+.45*Math.sin(time*6);
   for(let i=0;i<64;i++){const s=ovState[i],o=OV[i];if(!s){o.material.opacity=0;continue}const[c,a]=OVC[s];o.material.color.setHex(c);o.material.opacity=(s==='hint'||s==='chk')?a*pulse:a}
   if(tgt.visible){tgt.scale.setScalar(.9+.1*pulse)}
@@ -879,7 +885,7 @@ el.addEventListener('pointerup',e=>{const d=down;down=null;if(!d||d.drag)return;
   if(hit){let o=hit.object;while(o&&o.parent!==pieces)o=o.parent;if(o){onPick(o.userData.sq);return}}
   const p=ray.ray.intersectPlane(plane,new T.Vector3());if(!p)return;const f=Math.floor(p.x+4),rr=Math.floor(p.z+4);if(f>=0&&f<8&&rr>=0&&rr<8)onPick(rr*8+f)});
 el.addEventListener('wheel',e=>{e.preventDefault();view.rad=Math.max(8.5,Math.min(19,view.rad+e.deltaY*.01))},{passive:false});
-el.addEventListener('dblclick',()=>{view.yaw=0;view.pitch=.86;view.rad=14.2});
+el.addEventListener('dblclick',()=>{view.yaw=0;view.pitch=.98;view.rad=13.3});
 new ResizeObserver(()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}).observe(host);
 
 /* ---------- interface ---------- */
@@ -913,7 +919,7 @@ function move(pos,look,fov,roll,ms,ease,real){const p0=cineCam.pos.clone(),l0=ci
 function cineOn(){cine=true;fast=false;cineCam.pos.copy(cam.position);cineCam.look.copy(camLook);cineCam.fov=cam.fov;cineCam.roll=0;host.closest('.boardwrap').classList.add('cine');setSub('')}
 async function cineOff(){await move(orbit(new T.Vector3()),view.look.clone(),40,0,900,eio,true);cine=false;fast=false;speed=1;host.closest('.boardwrap').classList.remove('cine');setSub('')}
 async function hop(g,from,to,ms,h){const a=sqPos(from),z=sqPos(to);g.userData.busy=true;
-  await tween(ms,p=>{g.position.set(a.x+(z.x-a.x)*p,Math.sin(PI*p)*h,a.z+(z.z-a.z)*p);g.rotation.set(0,g.userData.face,0)});g.position.y=0}
+  await tween(ms,p=>{g.position.set(a.x+(z.x-a.x)*p,Math.sin(PI*p)*h,a.z+(z.z-a.z)*p);g.rotation.set(0,g.userData.yaw,0)});g.position.y=0}
 R.anim=async(m,b,o)=>{
   const g=P[m.from];const capSq=m.ep?((m.from>>3)*8+(m.to&7)):(b[m.to]?m.to:-1);const v=capSq>=0?P[capSq]:null;
   if(!g){if(v){P[capSq]=null;shatter(v)}SFX[v?'smash':'move']();return}
@@ -933,7 +939,7 @@ async function cineCapture(m,g,v,capSq,o){
   cineOn();g.userData.busy=true;g.userData.star=true;v.userData.star=true;
   const dir=V(Q.x-A.x,0,Q.z-A.z),len=dir.length();dir.normalize();
   const side=V(dir.z,0,-dir.x);if(side.dot(V(cam.position.x-Q.x,0,cam.position.z-Q.z))<0)side.negate();
-  const face0=g.userData.face,faceT=Math.atan2(dir.x,dir.z);let df=faceT-face0;while(df>PI)df-=TAU;while(df<-PI)df+=TAU;
+  const face0=g.userData.yaw,faceT=Math.atan2(dir.x,dir.z);let df=faceT-face0;while(df>PI)df-=TAU;while(df<-PI)df+=TAU;
   /* SHOT 1: low hero angle behind the attacker, the victim waiting beyond */
   SFX.gong();
   const tgt0=V(A.x+dir.x*Math.min(len,3)*.55,.95,A.z+dir.z*Math.min(len,3)*.55);
