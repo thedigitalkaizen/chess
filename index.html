@@ -462,6 +462,8 @@ const SFX={
   wrong(){slide(220,90,.3,'sawtooth',.12)},
   good(){tone(880,.12,'sine',.22);tone(1320,.16,'sine',.16,.07)},
   gong(){tone(110,1.4,'sine',.4);tone(220,1,'triangle',.12);noise(.3,600,'lowpass',.3)},
+  clang(){[1870,2470,3310,4150,5230].forEach((f,i)=>tone(f*(.97+Math.random()*.06),.55-i*.08,'sine',.06));noise(.09,3200,'highpass',.55)},
+  shing(){slide(1500,4400,.38,'sine',.04);noise(.4,5200,'highpass',.22)},
   whoosh(){noise(.25,900,'bandpass',.8);slide(300,90,.25,'sine',.08)},
   heart(){tone(62,.16,'sine',.9);tone(52,.2,'sine',.75,.24)},
   boom(){slide(95,28,1.4,'sine',1.1);noise(1.3,280,'lowpass',1.1)},
@@ -960,7 +962,8 @@ function step(now){
   const fv=cine?cineCam.fov:40;if(Math.abs(cam.fov-fv)>.01){cam.fov=fv;cam.updateProjectionMatrix()}
   /* during cinematics, hide pieces standing between the camera and the action */
   {const cx=cam.position.x,cz=cam.position.z,dx=camLook.x-cx,dz=camLook.z-cz,L=dx*dx+dz*dz||1,low=cine&&cam.position.y<3;
-   for(const g of pieces.children){let vis=true;if(low&&!g.userData.star){const px=g.position.x,pz=g.position.z;let t=((px-cx)*dx+(pz-cz)*dz)/L;t=Math.max(0,Math.min(1,t));const ex=cx+dx*t-px,ez=cz+dz*t-pz;const qx=px-cx,qz=pz-cz;vis=ex*ex+ez*ez>.42*.42&&qx*qx+qz*qz>.8*.8}if(g.visible!==vis)g.visible=vis}}
+   for(const g of pieces.children){let vis=true;if(low&&!g.userData.star){const px=g.position.x,pz=g.position.z;let t=((px-cx)*dx+(pz-cz)*dz)/L;t=Math.max(0,Math.min(1,t));const ex=cx+dx*t-px,ez=cz+dz*t-pz;const qx=px-cx,qz=pz-cz;vis=ex*ex+ez*ez>.42*.42&&qx*qx+qz*qz>1.15*1.15}if(g.visible!==vis)g.visible=vis}}
+  if(cine)for(const d of debris)d.m.visible=d.m.position.distanceToSquared(cam.position)>.55;
   cam.lookAt(camLook);if(cine&&cineCam.roll)cam.rotateZ(cineCam.roll);renderer.render(scene,cam);
 }
 
@@ -1017,6 +1020,7 @@ R.anim=async(m,b,o)=>{
   if(!g){if(v){P[capSq]=null;shatter(v)}SFX[v?'smash':'move']();return}
   const kn=g.userData.p.toLowerCase()==='n';
   if(v&&st.cine&&!o.quick&&BIG[v.userData.p.toLowerCase()]){await cineCapture(m,g,v,capSq,o);return}
+  if(v&&st.cine&&!o.quick&&!REDUCED){await miniDuel(m,g,v,capSq,o);return}
   if(v){v.userData.emo='s';g.userData.emo='a';bubble(capSq,o.cry||pick(CRIES));if(o.taunt)setTimeout(()=>bubble(m.from,o.taunt),200);await twait(450)}
   const runs=[hop(g,m.from,m.to,kn?520:Math.min(560,260+70*Math.hypot((m.to&7)-(m.from&7),(m.to>>3)-(m.from>>3))),kn?1.5:.45)];
   if(m.castle){const rf=m.castle==='k'?m.to+1:m.to-2,rt=m.castle==='k'?m.to-1:m.to+1,rg=P[rf];if(rg){runs.push(hop(rg,rf,rt,450,.6).then(()=>{rg.userData.busy=false;rg.userData.sq=rt;P[rt]=rg;P[rf]=null}))}}
@@ -1025,6 +1029,36 @@ R.anim=async(m,b,o)=>{
   P[m.from]=null;P[m.to]=g;g.userData.sq=m.to;g.userData.busy=false;
   if(v)await twait(420);
 };
+/* ---------- duels: every piece draws a weapon and fights before a capture ---------- */
+const mMetal=new T.MeshStandardMaterial({color:0xe4e9f2,metalness:.95,roughness:.16,envMap:envTex,emissive:0x1c2c4a,emissiveIntensity:.5});
+const mGoldW=new T.MeshStandardMaterial({color:0xe2b24e,metalness:.9,roughness:.28,envMap:envTex});
+const mWood=new T.MeshStandardMaterial({color:0x2e1c0f,roughness:.55,metalness:.2,envMap:envTex});
+const WH={p:1.56,r:1.42,n:1.51,b:1.98,q:1.81,k:1.87},WT={};
+function wTpl(t){if(WT[t])return WT[t];const root=new T.Group(),add=(geo,mat,x,y,z)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;root.add(m);return m};
+  const orb=(c,y)=>{add(new T.SphereGeometry(.075,16,12),new T.MeshBasicMaterial({color:c}),0,y,0);const sp=new T.Sprite(new T.SpriteMaterial({map:softTex,color:c,transparent:true,opacity:.9,blending:T.AdditiveBlending,depthWrite:false}));sp.position.y=y;sp.scale.setScalar(.5);root.add(sp)};
+  if(t==='p'){add(new T.CylinderGeometry(.018,.018,1.25,8),mWood,0,.35,0);add(new T.ConeGeometry(.05,.22,8),mMetal,0,1.08,0)}
+  else if(t==='b'){add(new T.CylinderGeometry(.02,.024,1.05,8),mWood,0,.3,0);orb(0xffd27a,.88)}
+  else if(t==='q'){add(new T.CylinderGeometry(.02,.024,.95,8),mGoldW,0,.28,0);add(new T.TorusGeometry(.09,.016,8,20),mGoldW,0,.8,0);orb(0xb884ff,.8)}
+  else if(t==='r'){add(new T.CylinderGeometry(.028,.028,.85,8),mWood,0,.28,0);add(new T.BoxGeometry(.32,.17,.17),mMetal,0,.74,0)}
+  else{const L=t==='k'?.98:.82;add(new T.BoxGeometry(.075,L,.018),mMetal,0,.12+L/2,0);const tip=add(new T.ConeGeometry(.053,.13,4),mMetal,0,.12+L+.065,0);tip.rotation.y=PI/4;tip.scale.z=.25;
+    add(new T.BoxGeometry(.28,.04,.06),mGoldW,0,.1,0);add(new T.CylinderGeometry(.022,.022,.16,8),mWood,0,.02,0);add(new T.SphereGeometry(.035,10,8),mGoldW,0,-.07,0)}
+  return WT[t]=root}
+function arm(g,t){const w=wTpl(t).clone();if(t==='n')w.position.set(-.45,.95,.25);else w.position.set(-.4,WH[t]*.5,.16);w.scale.setScalar(.001);g.add(w);return w}
+const REST={lean:0,push:0,wx:-.35,wz:0},RAISE={lean:-.12,push:-.06,wx:-1.7,wz:0},STRIKE={lean:.22,push:.2,wx:1.3,wz:0},GUARD={lean:-.05,push:-.05,wx:.2,wz:1.3},
+  LOCK={lean:.16,push:.12,wx:.6,wz:.55},REEL={lean:-.45,push:-.3,wx:-.2,wz:-.7},BIGUP={lean:-.22,push:-.12,wx:-2.5,wz:0};
+function duelist(g,w,base,f){return{g,w,base,f,yaw:Math.atan2(f.x,f.z),s:Object.assign({},REST)}}
+function pose(D){const s=D.s;D.g.position.set(D.base.x+D.f.x*s.push,0,D.base.z+D.f.z*s.push);D.g.rotation.set(s.lean,D.yaw,0);if(D.w)D.w.rotation.set(s.wx,0,s.wz)}
+function animTo(D,s2,ms,ease){const s0=Object.assign({},D.s);return tween(ms,p=>{for(const k in s2)D.s[k]=s0[k]+(s2[k]-s0[k])*p;pose(D)},ease||eio)}
+function sparks(c,n,col){for(let k=0;k<n;k++){const s=new T.Sprite(new T.SpriteMaterial({map:softTex,color:col||(rnd()<.7?0xffd66a:0xffffff),transparent:true,blending:T.AdditiveBlending,depthWrite:false}));
+  s.position.copy(c);scene.add(s);const v=V(rnd()-.5,rnd()*.9+.1,rnd()-.5).normalize().multiplyScalar(1.5+rnd()*3.5),s0=.05+rnd()*.09;
+  fx.push({t:0,d:.35+rnd()*.4,f:(p,dt)=>{v.y-=6*dt;s.position.addScaledVector(v,dt);s.scale.setScalar(s0*(1-p)+.01)},end:()=>{scene.remove(s);s.material.dispose()}})}flashAt(c,.45)}
+function disarm(D,dir){const w=D.w;if(!w)return;D.w=null;const wp=new T.Vector3(),wq=new T.Quaternion();w.getWorldPosition(wp);w.getWorldQuaternion(wq);D.g.remove(w);scene.add(w);
+  w.position.copy(wp);w.quaternion.copy(wq);w.scale.setScalar(PSC);const vel=V(dir.x*2.4+(rnd()-.5),3.4,dir.z*2.4+(rnd()-.5));
+  fx.push({t:0,d:2.2,f:(p,dt)=>{vel.y-=9.8*dt;w.position.addScaledVector(vel,dt);if(w.position.y<.06){w.position.y=.06;vel.multiplyScalar(.35);vel.y=Math.abs(vel.y)*.3}w.rotation.x+=dt*13*(1-p);w.rotation.z+=dt*4*(1-p)},end:()=>scene.remove(w)})}
+const hitAt=(D,y)=>V(D.base.x+D.f.x*.56,y||1.05,D.base.z+D.f.z*.56);
+async function exchange(At,Df,heavy){await Promise.all([animTo(At,RAISE,heavy?380:280),animTo(Df,GUARD,280)]);SFX.whoosh();
+  await animTo(At,STRIKE,heavy?150:120,ein);sparks(hitAt(At,1+rnd()*.15),heavy?40:24);SFX.clang();R.shake(heavy?.12:.06);
+  await Promise.all([animTo(At,REST,260,eout),animTo(Df,Object.assign({},REST,{push:-.1,lean:-.1}),260,eout)]);await animTo(Df,REST,140)}
 async function cineCapture(m,g,v,capSq,o){
   const na=g.userData.p.toLowerCase(),nv=v.userData.p.toLowerCase(),vcol=Chess.col(v.userData.p)==='w'?'WHITE':'BLACK';
   const A=sqPos(m.from),Q=sqPos(capSq),kn=na==='n';
@@ -1036,7 +1070,7 @@ async function cineCapture(m,g,v,capSq,o){
   SFX.gong();
   const tgt0=V(A.x+dir.x*Math.min(len,3)*.55,.95,A.z+dir.z*Math.min(len,3)*.55);
   cut(V(A.x-dir.x*2.5+side.x*1.25,.5,A.z-dir.z*2.5+side.z*1.25),tgt0,34,.06);
-  bigText(NM[na]+'  vs  '+NM[nv]);setSub('THE '+vcol+' '+NM[nv]+' IS HUNTED');
+  bigText(NM[na]+'  vs  '+NM[nv]);setSub('THE '+vcol+' '+NM[nv]+' IS CHALLENGED');
   const s1=move(V(A.x-dir.x*1.8+side.x*.95,.62,A.z-dir.z*1.8+side.z*.95),tgt0.clone().setY(1.05),28,-.03,1500,lin,true);
   await tween(650,p=>{g.rotation.set(0,face0+df*eio(p),0)});await s1;
   /* SHOT 2: the victim, vertigo dolly-zoom */
@@ -1044,34 +1078,78 @@ async function cineCapture(m,g,v,capSq,o){
   cut(V(Q.x+fw.x*3.4+side.x*.4,hy+.1,Q.z+fw.z*3.4+side.z*.4),V(Q.x,hy,Q.z),18,-.12);
   SFX.heart();setTimeout(()=>SFX.heart(),650);bubble(capSq,o.cry||pick(CRIES));
   await move(V(Q.x+fw.x*1.55+side.x*.2,hy,Q.z+fw.z*1.55+side.z*.2),V(Q.x,hy-.05,Q.z),42,.1,1300,eio,true);
-  /* SHOT 3: tracking shot of the charge */
-  const stop=V(Q.x-dir.x*.72,0,Q.z-dir.z*.72),mdur=kn?950:Math.min(1300,450+len*230);
+  /* SHOT 3: tracking shot of the charge, stopping a sword's length away */
+  const DD=1.08,stop=V(Q.x-dir.x*DD,0,Q.z-dir.z*DD),run=Math.max(0,len-DD),mdur=kn?900:Math.min(1200,380+run*230);
   if(o.taunt)bubble(m.from,o.taunt);setSub(NM[na]+' CHARGES');SFX.charge();
   const off=V(side.x*2.6-dir.x*1.0,1.0,side.z*2.6-dir.z*1.0);
   cut(V(A.x+off.x,off.y,A.z+off.z),V(A.x+dir.x*.6,.85,A.z+dir.z*.6),38,0);
-  await tween(mdur,p=>{const x=A.x+(stop.x-A.x)*p,z=A.z+(stop.z-A.z)*p,y=kn?Math.sin(PI*p)*1.3:Math.abs(Math.sin(p*PI*Math.max(2,len*1.5)))*.06;
+  await tween(mdur,p=>{const x=A.x+(stop.x-A.x)*p,z=A.z+(stop.z-A.z)*p,y=kn?Math.sin(PI*p)*1.3:Math.abs(Math.sin(p*PI*Math.max(2,run*1.5)))*.06;
     g.position.set(x,y,z);g.rotation.set(kn?-.35*Math.sin(PI*p):.06,face0+df,0);
     cineCam.pos.set(x+off.x,off.y+y*.5,z+off.z);cineCam.look.set(x+dir.x*.6,.85+y*.6,z+dir.z*.6);cineCam.roll=-.07*Math.sin(PI*p)},kn?eio:lin);
-  /* wind-up: camera pushes in hard */
-  await Promise.all([tween(340,p=>{g.rotation.set(-.42*p,face0+df,0);g.position.y=.2*p},eout),
-    move(cineCam.pos.clone().lerp(V(Q.x,.95,Q.z),.2),V(Q.x,.95,Q.z),32,.06,340,eio)]);
-  await tween(110,p=>{g.rotation.set(-.42+.9*p,face0+df,0);g.position.set(stop.x+dir.x*.3*p,.2*(1-p),stop.z+dir.z*.3*p)},ein);
-  /* SHOT 4: bullet-time orbit around the impact */
-  speed=.1;shatter(v,2);P[capSq]=null;SFX.smash();SFX.boom();R.shake(.3);flashScreen();vig('rgba(255,40,20,.6)',1100);
-  bigText(NM[nv]+' DOWN!','hit',1900);setSub('THE '+vcol+' '+NM[nv]+' FALLS');
-  const a0=Math.atan2(side.x,side.z);
-  const oc=V(Q.x-dir.x*.35,.85,Q.z-dir.z*.35);
-  await tween(1600,p=>{const a=a0-.5+p*2.1,rr=2.9-p*.4;cineCam.pos.set(oc.x+Math.sin(a)*rr,.9+p*.6,oc.z+Math.cos(a)*rr);cineCam.look.copy(oc);cineCam.fov=42-8*p;cineCam.roll=.09*(1-p)},eout,true);
+  /* THE DUEL. Both draw their weapons */
+  v.userData.busy=true;v.userData.emo='a';
+  const G=duelist(g,arm(g,na),stop,dir),Vd=duelist(v,arm(v,nv),V(Q.x,0,Q.z),V(-dir.x,0,-dir.z));
+  const vy0=v.userData.yaw;let dv=Vd.yaw-vy0;while(dv>PI)dv-=TAU;while(dv<-PI)dv+=TAU;const vyT=Vd.yaw;
+  const M=V((stop.x+Q.x)/2,0,(stop.z+Q.z)/2);
+  cut(V(M.x+side.x*2.7,1,M.z+side.z*2.7),V(M.x,.95,M.z),34,0);setSub('STEEL IS DRAWN');pose(G);
+  await tween(380,p=>{Vd.yaw=vy0+dv*eio(p);pose(Vd)});Vd.yaw=vyT;
+  SFX.shing();setTimeout(()=>SFX.shing(),180);bigText('DUEL!','hit',1300);
+  await tween(450,p=>{const k=eout(p)*(1+.25*Math.sin(p*PI));G.w.scale.setScalar(k);Vd.w.scale.setScalar(k)},lin);
+  sparks(V(G.w.getWorldPosition(new T.Vector3()).x,1.3,G.w.getWorldPosition(new T.Vector3()).z),10,0x9fd0ff);
+  /* exchange 1: over the attacker's shoulder */
+  cut(V(M.x+side.x*3.1-dir.x*1.4,1.5,M.z+side.z*3.1-dir.z*1.4),V(M.x,.95,M.z),40,.04);
+  await exchange(G,Vd);
+  /* exchange 2: the victim fights back, over its shoulder */
+  setSub('THE '+NM[nv]+' FIGHTS BACK');
+  cut(V(M.x+side.x*3.1+dir.x*1.4,1.5,M.z+side.z*3.1+dir.z*1.4),V(M.x,.95,M.z),40,-.05);
+  await exchange(Vd,G);
+  /* exchange 3: fast flurry, camera slides along the fight */
+  setSub('');cut(V(M.x+side.x*2.8-dir.x*1,.85,M.z+side.z*2.8-dir.z*1),V(M.x,1,M.z),36,.03);
+  const slideCam=move(V(M.x+side.x*2.8+dir.x*1,1,M.z+side.z*2.8+dir.z*1),V(M.x,1,M.z),34,-.03,1400,lin,true);
+  await exchange(G,Vd);await exchange(G,Vd);await slideCam;
+  /* blade lock in slow motion */
+  cut(V(M.x+side.x*2.1,.6,M.z+side.z*2.1),V(M.x,1.08,M.z),32,.17);setSub('BLADES LOCKED');
+  speed=.4;SFX.heart();await Promise.all([animTo(G,LOCK,260),animTo(Vd,LOCK,260)]);SFX.clang();noise(1.2,2600,'bandpass',.35);
+  await tween(900,p=>{const j=Math.sin(p*40)*.03;G.s.push=LOCK.push+j;Vd.s.push=LOCK.push-j;pose(G);pose(Vd);if(rnd()<.35)sparks(V(M.x,1.1,M.z),3)},lin);
   speed=1;
-  /* SHOT 5: crane up over the dust while the victor claims the square */
+  /* the attacker breaks through and disarms */
+  await Promise.all([animTo(G,STRIKE,160,ein),animTo(Vd,REEL,260,eout)]);sparks(V(M.x,1.1,M.z),40);SFX.clang();SFX.smash();R.shake(.15);
+  disarm(Vd,dir);setSub('THE '+NM[nv]+' IS DISARMED');bubble(capSq,pick(['No... my weapon!','Wait! Mercy!','This is not over!','Please, no!']));
+  await animTo(G,REST,320);
+  /* final blow: big wind-up, then bullet time */
+  cut(V(stop.x-dir.x*1.9+side.x*1.9,.7,stop.z-dir.z*1.9+side.z*1.9),V(Q.x,1.1,Q.z),36,-.06);setSub('');
+  SFX.charge();await animTo(G,BIGUP,520,eout);
+  await animTo(G,Object.assign({},STRIKE,{push:.45,lean:.35}),120,ein);
+  speed=.1;shatter(v,2);P[capSq]=null;sparks(V(Q.x,1,Q.z),60);SFX.smash();SFX.boom();R.shake(.3);flashScreen();vig('rgba(255,40,20,.6)',1100);
+  bigText(NM[nv]+' DOWN!','hit',1900);setSub('THE '+vcol+' '+NM[nv]+' FALLS');
+  const a0=Math.atan2(side.x,side.z),oc=V(M.x,.9,M.z);
+  await tween(1600,p=>{const a=a0-.5+p*2.1,rr=2.9-p*.4;cineCam.pos.set(oc.x+Math.sin(a)*rr,.9+p*.6,oc.z+Math.cos(a)*rr);cineCam.look.copy(oc);cineCam.fov=42-8*p;cineCam.roll=.09*(1-p)},eout,true);
+  speed=1;await animTo(G,REST,250);
+  /* crane up while the victor claims the square and sheathes its weapon */
   const sx=g.position.x,sz=g.position.z;
   cut(V(Q.x+side.x*1.3-dir.x*1.3,.55,Q.z+side.z*1.3-dir.z*1.3),V(Q.x,.85,Q.z),36,0);
   const crane=move(V(Q.x+side.x*2.8-dir.x*3,4.4,Q.z+side.z*2.8-dir.z*3),V(Q.x,.4,Q.z),40,0,1700,eio,true);
-  await tween(450,p=>{g.position.set(sx+(Q.x-sx)*p,0,sz+(Q.z-sz)*p);g.rotation.set(.48*(1-p),face0+df,0)});
-  SFX.good();
-  await tween(650,p=>{g.position.y=Math.abs(Math.sin(p*PI*2))*.25;g.rotation.set(0,face0+df*(1-eio(p)),0)});
-  g.position.y=0;P[m.from]=null;P[m.to]=g;g.userData.sq=m.to;g.userData.busy=false;g.userData.star=false;
+  await tween(450,p=>{g.position.set(sx+(Q.x-sx)*p,0,sz+(Q.z-sz)*p);g.rotation.set(0,face0+df,0)});
+  SFX.good();SFX.shing();
+  await tween(650,p=>{g.position.y=Math.abs(Math.sin(p*PI*2))*.25;g.rotation.set(0,face0+df*(1-eio(p)),0);if(G.w){G.w.scale.setScalar(1-eio(p));G.w.rotation.set(-.35+p*.3,0,0)}});
+  if(G.w)g.remove(G.w);g.position.y=0;P[m.from]=null;P[m.to]=g;g.userData.sq=m.to;g.userData.busy=false;g.userData.star=false;
   await crane;await cineOff();
+}
+/* the quick duel on the board for smaller captures: draw, one clash, the finishing blow */
+async function miniDuel(m,g,v,capSq,o){
+  const na=g.userData.p.toLowerCase(),nv=v.userData.p.toLowerCase(),A=sqPos(m.from),Q=sqPos(capSq),T2=sqPos(m.to);
+  const dir=V(Q.x-A.x,0,Q.z-A.z),len=dir.length();dir.normalize();const DD=Math.min(1.02,len*.98),stop=V(Q.x-dir.x*DD,0,Q.z-dir.z*DD);
+  g.userData.busy=true;v.userData.busy=true;bubble(capSq,o.cry||pick(CRIES));if(o.taunt)setTimeout(()=>bubble(m.from,o.taunt),200);
+  const y0=g.userData.yaw;
+  await tween(na==='n'?480:Math.min(480,220+90*len),p=>{g.position.set(A.x+(stop.x-A.x)*p,Math.sin(PI*p)*(na==='n'?1.2:.3),A.z+(stop.z-A.z)*p)});
+  const G=duelist(g,arm(g,na),stop,dir),Vd=duelist(v,arm(v,nv),V(Q.x,0,Q.z),V(-dir.x,0,-dir.z));pose(G);pose(Vd);SFX.shing();
+  await tween(220,p=>{G.w.scale.setScalar(eout(p));Vd.w.scale.setScalar(eout(p))});
+  await exchange(G,Vd);
+  await animTo(G,BIGUP,260,eout);await animTo(G,Object.assign({},STRIKE,{push:.4}),110,ein);
+  sparks(V(Q.x,1,Q.z),30);P[capSq]=null;shatter(v,1.1);SFX.clang();SFX.smash();
+  await animTo(G,REST,200);const sx=g.position.x,sz=g.position.z;
+  await tween(300,p=>{g.position.set(sx+(T2.x-sx)*p,Math.sin(PI*p)*.2,sz+(T2.z-sz)*p);G.w.scale.setScalar(1-p)});
+  g.remove(G.w);g.position.y=0;g.rotation.set(0,y0,0);P[m.from]=null;P[m.to]=g;g.userData.sq=m.to;g.userData.busy=false;await twait(250);
 }
 R.mate=async i=>{
   const g=P[i];if(!g)return;cineOn();g.userData.busy=true;g.userData.star=true;
