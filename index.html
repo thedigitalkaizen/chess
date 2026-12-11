@@ -189,6 +189,7 @@ body.v3d #view3d{display:block}body.v3d #grid,body.v3d #layer,body.v3d .torch{di
 .hint3d{position:absolute;left:12px;bottom:10px;z-index:8;font-size:12px;color:var(--mute);pointer-events:none;display:none}body.v3d .hint3d{display:block}.cine .hint3d{display:none}
 @media(max-width:860px){.main{grid-template-columns:minmax(0,1fr);gap:18px}.boardwrap{max-width:600px;margin:0 auto;width:100%;padding:10px}.torch.tl,.torch.bl{left:-12px}.torch.tr,.torch.br{right:-12px}}
 @media(prefers-reduced-motion:reduce){.torch .flame,.ember,.hall .glowL,.hall .glowR,.fn .eye,.pz.e-s,.pz.e-h,.pz.e-a,.sq.tgt::before{animation:none}}
+.hintM{display:none}@media (pointer:coarse){.hintM{display:inline}.hintD{display:none}}
 </style>
 </head>
 <body>
@@ -240,7 +241,7 @@ body.v3d #view3d{display:block}body.v3d #grid,body.v3d #layer,body.v3d .torch{di
     <div class="torch bl"><div class="halo"></div><div class="stick"></div><div class="cup"></div><div class="flame" style="animation-delay:-.11s"></div><i class="ember" style="animation-delay:-1.6s"></i></div>
     <div class="torch br"><div class="halo"></div><div class="stick"></div><div class="cup"></div><div class="flame" style="animation-delay:-.03s"></div><i class="ember" style="animation-delay:-.3s;left:14px"></i></div>
     <div class="stage"><div id="board" aria-label="Chess board"><div id="grid"></div><div id="layer"></div><div id="view3d"></div></div></div>
-    <div class="lb t"></div><div class="lb b"></div><div id="cineShade"></div><div id="cineVig"></div><div id="cineCut"></div><div id="cineBig"></div><div id="cineFlash"></div><div id="cineT"></div><button class="btn skip" id="skip">Skip</button><div class="hint3d">Drag to turn the camera · scroll to zoom · double-click to reset</div>
+    <div class="lb t"></div><div class="lb b"></div><div id="cineShade"></div><div id="cineVig"></div><div id="cineCut"></div><div id="cineBig"></div><div id="cineFlash"></div><div id="cineT"></div><button class="btn skip" id="skip">Skip</button><div class="hint3d"><span class="hintM">Drag to turn · pinch to zoom · double-tap to reset</span><span class="hintD">Drag to turn the camera · scroll to zoom · double-click to reset</span></div>
   </div>
   <section class="panel" id="panel" aria-live="polite"></section>
 </div>
@@ -1063,7 +1064,7 @@ function renderDepth(){const bg=scene.background;scene.background=null;scene.ove
 /* auto quality: step down once if the frame rate stays low */
 let ftAvg=1/60,ftN=0,lastDrop=0;
 function present(raw){
-  if(document.visibilityState==='visible'&&raw<.2){ftAvg+=(raw-ftAvg)*.03;ftN++;if(QUAL>0&&ftN>240&&ftAvg>.036&&performance.now()-lastDrop>8000){QUAL--;lastDrop=performance.now();ftN=0;sizePost()}}
+  if(document.visibilityState==='visible'&&raw<.2){ftAvg+=(raw-ftAvg)*.03;ftN++;if(QUAL>0&&ftN>240&&ftAvg>(QUAL>1?.042:.058)&&performance.now()-lastDrop>8000){QUAL--;lastDrop=performance.now();ftN=0;sizePost()}}
   if(!rtMain&&QUAL)sizePost();
   if(!rtMain){renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(null);renderer.render(scene,cam);return}
   const refl=QUAL>1&&rtR;reflU.rS.value=refl?.55:0;if(refl)renderRefl();
@@ -1138,11 +1139,14 @@ function step(now){
 
 /* input: drag to orbit, wheel to zoom, tap to pick */
 const el=renderer.domElement;let down=null;const ray=new T.Raycaster(),ndc=new T.Vector2(),plane=new T.Plane(new T.Vector3(0,1,0),0);
-el.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,yaw:view.yaw,pitch:view.pitch,drag:false,hold:false};el.setPointerCapture(e.pointerId);
+const ptr=new Map();let pinch=null,lastTap={t:0};const pd=()=>{const [a,b]=[...ptr.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+el.addEventListener('pointerdown',e=>{ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptr.size===2&&!cine){pinch={d:pd(),rad:view.rad};down=null;return}if(ptr.size>2)return;down={x:e.clientX,y:e.clientY,yaw:view.yaw,pitch:view.pitch,drag:false,hold:false};el.setPointerCapture(e.pointerId);
   if(cine){const d=down;setTimeout(()=>{if(down===d&&cine){d.hold=true;jump=true;fast=true}},380)}});
-el.addEventListener('pointermove',e=>{if(!down||cine)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;if(!down.drag&&Math.hypot(dx,dy)>7)down.drag=true;
+el.addEventListener('pointermove',e=>{if(ptr.has(e.pointerId))ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pinch&&ptr.size===2){view.rad=Math.max(8.5,Math.min(19,pinch.rad*pinch.d/Math.max(20,pd())));return}if(!down||cine)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;if(!down.drag&&Math.hypot(dx,dy)>7)down.drag=true;
   if(down.drag){view.yaw=down.yaw-dx*.006;view.pitch=Math.max(.32,Math.min(1.38,down.pitch+dy*.004))}});
-el.addEventListener('pointerup',e=>{const d=down;down=null;if(!d||d.drag)return;if(cine){if(!d.hold)fast=true;return}
+const pEnd=e=>{ptr.delete(e.pointerId);if(ptr.size<2)pinch=null};el.addEventListener('pointercancel',e=>{pEnd(e);down=null});
+el.addEventListener('pointerup',e=>{pEnd(e);const d=down;down=null;if(!d||d.drag)return;if(cine){if(!d.hold)fast=true;return}
+  if(e.pointerType==='touch'){const now=performance.now();if(now-lastTap.t<300&&Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<24&&(view.rad!==13.3||view.yaw||view.pitch!==.98)){lastTap={t:0};view.yaw=0;view.pitch=.98;view.rad=13.3;return}lastTap={t:now,x:e.clientX,y:e.clientY}}
   const r=el.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,cam);
   const hit=ray.intersectObjects(pieces.children,true)[0];
   if(hit){let o=hit.object;while(o&&o.parent!==pieces)o=o.parent;if(o){onPick(o.userData.sq);return}}
