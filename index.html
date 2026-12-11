@@ -1177,7 +1177,7 @@ function setSub(t){const e=$id('cineT');if(e)e.textContent=t}
 function bigText(t,cls,ms=1700){const e=$id('cineBig');if(!e)return;e.textContent=t;e.className=cls||'';e.getAnimations().forEach(a=>a.cancel());
   e.animate([{opacity:0,transform:'scale(1.9)',letterSpacing:'.55em',filter:'blur(8px)'},{opacity:1,transform:'scale(1)',letterSpacing:'.14em',filter:'blur(0)',offset:.16},{opacity:1,transform:'scale(.95)',offset:.8},{opacity:0,transform:'scale(.9)'}],{duration:ms,easing:'cubic-bezier(.2,.8,.2,1)'})}
 function vig(color,ms){const e=$id('cineVig');if(!e)return;e.style.setProperty('--vc',color);e.animate([{opacity:1},{opacity:0}],{duration:ms||600})}
-function flashScreen(){const t=$id('cineFlash');if(t)t.animate([{opacity:.9},{opacity:0}],{duration:450})}
+function flashScreen(){const t=$id('cineFlash');if(t)t.animate([{opacity:0},{opacity:.6,offset:.12},{opacity:0}],{duration:520})}
 function cut(pos,look,fov,roll){cineCam.pos.copy(pos);cineCam.look.copy(look);cineCam.fov=fov;cineCam.roll=roll||0;SFX.whoosh();const b=$id('cineCut');if(b)b.animate([{opacity:1},{opacity:0}],{duration:180})}
 function move(pos,look,fov,roll,ms,ease,real){const p0=cineCam.pos.clone(),l0=cineCam.look.clone(),f0=cineCam.fov,r0=cineCam.roll;
   return tween(ms,p=>{cineCam.pos.lerpVectors(p0,pos,p);cineCam.look.lerpVectors(l0,look,p);cineCam.fov=f0+(fov-f0)*p;cineCam.roll=r0+((roll||0)-r0)*p},ease||eio,real)}
@@ -1324,8 +1324,10 @@ const SPELLS={
   kill(fl);sparks(e0,20,col);kick(dir.x*.4,-.4,.1);C.spear=w;
   cut(V(Q.x-dir.x*2+side.x*1.2,hy*.95,Q.z-dir.z*2+side.z*1.2),V(Q.x,hy*.85,Q.z),36,.05);await crackUp(C.v,col,220)}};
 async function annihilate(C){spellText('ANNIHILATION',0xffd85a,'gold');
-  for(let i=0;i<3;i++){const top=V(C.Q.x+(rnd()-.5)*.8,7,C.Q.z+(rnd()-.5)*.8),bot=V(C.Q.x,.9,C.Q.z),segs=bolt(top,bot,0xfff0b0);PX.flash=.45;spL.position.copy(bot);spL.color.setHex(0xfff0b0);spL.intensity=22;kick(rnd()-.5,-1,.16);SFX.thunder();
-    await tween(140,p=>{PX.flash=.45*(1-p)},lin,true);segs.forEach(kill);await tween(80,()=>{},lin,true)}PX.flash=0;spL.intensity=0}
+  /* three strikes, but only the first lifts the whole screen, softly; the others light the scene only, spaced out (photosensitivity: no more than 3 flashes a second) */
+  for(let i=0;i<3;i++){const top=V(C.Q.x+(rnd()-.5)*.8,7,C.Q.z+(rnd()-.5)*.8),bot=V(C.Q.x,.9,C.Q.z),segs=bolt(top,bot,0xfff0b0);spL.position.copy(bot);spL.color.setHex(0xfff0b0);kick(rnd()-.5,-1,.16);SFX.thunder();
+    const fl=i===0?.16:0,li=i===0?14:8;await tween(80,p=>{PX.flash=fl*p;spL.intensity=li*p},lin,true);await tween(260,p=>{PX.flash=fl*(1-p);spL.intensity=li*(1-p)},eout,true);
+    segs.forEach(kill);if(i<2)await tween(180,()=>{},lin,true)}PX.flash=0;spL.intensity=0}
 /* the final blow: a beat of silence, then light, colour, rubble and bullet time */
 async function impact(C,combo){const{v,Q,col,na,nv}=C;
   if(!fast){SFX.duck(330);PX.sat=.7;speed=.15;await tween(300,()=>{},lin,true)}
