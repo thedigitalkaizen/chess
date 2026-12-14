@@ -773,6 +773,7 @@ let renderer;try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'h
 const GL2=!!renderer.capabilities.isWebGL2,MOB=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches;
 let QUAL=!GL2?0:(MOB||(navigator.hardwareConcurrency||8)<=4)?1:2;try{const qs=localStorage.getItem('cg_q');if(qs)QUAL=Math.max(0,Math.min(+qs,GL2?2:0))}catch(e){}
 const LITE=QUAL<2;
+const DG=window.__cgDiag=window.__cgDiag||{};DG.stage='renderer ready';DG.q=QUAL;DG.lite=LITE;DG.gl2=GL2;try{const gl=renderer.getContext(),x=gl.getExtension('WEBGL_debug_renderer_info');DG.gpu=x?gl.getParameter(x.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)}catch(e){}
 renderer.setPixelRatio(Math.min(QUAL>1?2:QUAL?1.5:1.25,window.devicePixelRatio||1));renderer.shadowMap.autoUpdate=false;
 renderer.shadowMap.enabled=!LITE;renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
@@ -872,7 +873,7 @@ const pW=marbleTex('#ece4d3','#7c7263','#a8844c','#fffaf0'),pB=marbleTex('#252c3
 const crackT=ctex(cvs(512,(g,n)=>{g.fillStyle='#000';g.fillRect(0,0,n,n);g.strokeStyle='#fff';g.lineCap='round';
   const br=(x,y,a,len,w,d)=>{for(let i=0;i<len;i++){a+=(rnd()-.5)*.9;const nx=x+Math.cos(a)*10,ny=y+Math.sin(a)*10;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(nx,ny);g.stroke();x=nx;y=ny;w*=.965;if(d<3&&rnd()<.13)br(x,y,a+(rnd()<.5?1:-1)*(.6+rnd()*.6),len*.5|0,w*.75,d+1)}};
   g.filter='blur(.8px)';for(let k=0;k<10;k++)br(rnd()*n,rnd()*n,rnd()*7,30,3.4,0)}),false);
-await idle();
+await idle();DG.stage='reflections';
 /* reflection map: six small images with the hall's four light glows painted on. No blur pass, so it costs
    a few milliseconds instead of seconds the first time on phones, iPads and Windows browsers */
 let envTex=null;try{const N=48,LT=[[[-6,3,5],[1,.69,.44],7],[[6,5,-6],[.56,.66,1],6],[[0,9,0],[1,1,1],9],[[5,1,4],[1,.48,.19],11]].map(([d,c,k])=>{const l=Math.hypot(...d);return[d.map(x=>x/l),c,k]});
@@ -933,8 +934,8 @@ function mergeTpl(grp){const bk={main:[],brick:[],dark:[],gold:[],steel:[]};
     for(const g of L){const c=g.attributes.position.count;pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);if(g.attributes.uv)uv.set(g.attributes.uv.array,o*2);o+=c}
     const G=new T.BufferGeometry();G.setAttribute('position',new T.BufferAttribute(pos,3));G.setAttribute('normal',new T.BufferAttribute(nor,3));G.setAttribute('uv',new T.BufferAttribute(uv,2));G.computeBoundingSphere();out[k]=G}
   bakeAO(Object.values(out).filter(Boolean));return out}
-await idle();
-const TPL={};{const src=buildPieces(T,LITE);await idle();for(const k in src){TPL[k]=mergeTpl(src[k]);await idle()}}
+await idle();DG.stage='carving pieces';
+const TPL={};{const src=buildPieces(T,LITE);await idle();for(const k in src){DG.stage='shading '+k;TPL[k]=mergeTpl(src[k]);await idle()}}
 const rimL=new T.DirectionalLight(0x9fb8ff,1.5);rimL.position.set(5,6,-9);scene.add(rimL);
 const rimL2=new T.DirectionalLight(0xffa868,.75);rimL2.position.set(-7,5,-8);scene.add(rimL2);
 
@@ -1104,7 +1105,7 @@ sizePost();
 /* per-frame */
 let last=performance.now(),time=0;
 const tmp=new T.Vector3();
-let lastF=0;function frame(now){requestAnimationFrame(frame);if(LITE&&now-lastF<30)return;lastF=now;step(now)}
+let lastF=0,dgN=0,dgT=0,dgW=0;function frame(now){requestAnimationFrame(frame);if(LITE&&now-lastF<30)return;lastF=now;const a=performance.now();step(now);if(R.active){dgN++;dgW+=performance.now()-a}if(now-dgT>1000){DG.fps=Math.round(dgN*1000/(now-dgT||1));DG.cpuMs=dgN?Math.round(dgW/dgN):0;DG.q=QUAL;dgN=0;dgW=0;dgT=now}}
 setInterval(()=>{const n=performance.now();if(n-last>300)step(n)},250);
 function step(now){
   const raw=Math.min(.25,(now-last)/1000),dt=Math.min(.05,raw);last=now;time+=dt;const gdt=raw*speed*(fast?6:1),pdt=Math.min(.05,gdt);
@@ -1548,10 +1549,11 @@ R.bossWin=async o=>{
   rageWant=0;g.userData.star=false;await cineOff();
 };
 /* prepare the shaders one part of the hall at a time, so no single step freezes the page */
-const warmP=['R','r','Q','q','K','k'].map((p,j)=>addPiece(p,j));for(const g of warmP)for(const o of g.userData.ol){o.visible=true}warmP[0].userData.ol[0].material=olS;
+DG.stage='preparing shaders';const warmP=['R','r','Q','q','K','k'].map((p,j)=>addPiece(p,j));for(const g of warmP)for(const o of g.userData.ol){o.visible=true}warmP[0].userData.ol[0].material=olS;
 {const kids=scene.children.filter(o=>!o.isLight);for(const o of kids)scene.remove(o);for(const o of kids){scene.add(o);try{renderer.compile(scene,cam)}catch(e){}await idle()}}
 /* first plain draw (uploads textures, fills the shadow map), then the picture pipeline, each in its own step */
 try{renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(null);renderer.render(scene,cam)}catch(e){}await idle();try{present(0)}catch(e){}await idle();for(const g of warmP)removePiece(g);
+DG.stage='running';
 requestAnimationFrame(frame);
 return R;
 }
@@ -2135,6 +2137,10 @@ $('#skip').addEventListener('click',()=>R3&&R3.skip());
 let R3wait=!!window.THREE;
 /* if this device cannot keep the 3D hall smooth even at the lowest setting, fall back to the flat board instead of freezing */
 addEventListener('cg3dslow',()=>{if(st.view==='2d')return;st.view='2d';save();toggles();redraw();try{toast('Switched to the flat board','This device was struggling with the 3D hall. Tap 3D statues to try it again.')}catch(e){}});
+/* ?debug in the link: a small panel with the load step, GPU, frame rate and any errors, for checking a phone */
+if(/[?&]debug/.test(location.search)){const D=window.__cgDiag=window.__cgDiag||{},errs=[];addEventListener('error',e=>errs.push(String(e.message||e).slice(0,90)));addEventListener('unhandledrejection',e=>errs.push(String(e.reason).slice(0,90)));
+  const box=document.createElement('div');box.style.cssText='position:fixed;left:6px;bottom:6px;z-index:9999;background:rgba(0,0,0,.85);color:#9f9;font:11px/1.35 monospace;padding:6px 8px;border-radius:6px;max-width:94vw;white-space:pre-wrap;pointer-events:none';document.body.appendChild(box);
+  const t0=performance.now();setInterval(()=>{box.textContent=['build 14 Dec b','t '+((performance.now()-t0)/1000).toFixed(1)+'s  3D: '+(R3?'on':R3wait?'loading':'off')+'  view '+(st.view||'3d'),'step '+(D.stage||'-')+'  q'+D.q+(D.lite?' lite':'')+(D.gl2?' gl2':' gl1'),'fps '+(D.fps??'-')+'  cpu '+(D.cpuMs??'-')+'ms','gpu '+(D.gpu||'?'),'dpr '+devicePixelRatio+'  mem '+(navigator.deviceMemory||'?')+'GB  cores '+(navigator.hardwareConcurrency||'?')].concat(errs.slice(-3).map(e=>'ERR '+e)).join('\n')},500)}
 function start3D(){make3D($('#view3d'),i=>{ac();onSq(i)}).then(r=>{R3=r;R3wait=false;toggles();redraw()}).catch(e=>{console.warn('3D off',e);R3=null;R3wait=false;toggles()})}
 window.chessGymTap=i=>onSq(i);
 plLoad();toggles();stats();setTab(st.tab);if(R3wait)requestAnimationFrame(()=>setTimeout(start3D,60));setTimeout(()=>{try{achCheck()}catch(e){}},1800);
