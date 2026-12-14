@@ -581,14 +581,14 @@ async function anim2(m,b,o={}){
 }
 /* Original carved-stone statue chess set v2 (Three.js r128). buildPieces(T) -> {p,r,n,b,q,k} templates.
    Smooth sculpted geometry. mesh.userData.dark = recess/shadow material, userData.brick = masonry texture. */
-function buildPieces(T){
+function buildPieces(T,lite){
 const PI=Math.PI,TAU=PI*2,B=.3,V2=(x,y)=>new T.Vector2(x,y),V3=(x,y,z)=>new T.Vector3(x,y,z);
 function M(g,geo,x=0,y=0,z=0,rx=0,ry=0,rz=0,s,opt){const m=new T.Mesh(geo);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);if(s)m.scale.set(s[0],s[1],s[2]);
   m.userData=Object.assign({},opt||{});g.add(m);return m}
 const D={dark:true},BR={brick:true},G={gold:true},S={steel:true};
 /* smooth lathe through control points, optional fabric folds / front ridge */
-function lathe(ctrl,o={}){const pts=new T.SplineCurve(ctrl.map(p=>V2(p[0],p[1]))).getPoints(o.res||56);if(o.closeTop)pts.push(V2(.0005,pts[pts.length-1].y));if(o.closeBot)pts.unshift(V2(.0005,pts[0].y));
-  const g=new T.LatheGeometry(pts,o.seg||64,o.p0||0,o.pl||TAU);
+function lathe(ctrl,o={}){const pts=new T.SplineCurve(ctrl.map(p=>V2(p[0],p[1]))).getPoints(o.res||(lite?36:56));if(o.closeTop)pts.push(V2(.0005,pts[pts.length-1].y));if(o.closeBot)pts.unshift(V2(.0005,pts[0].y));
+  const g=new T.LatheGeometry(pts,o.seg||(lite?40:64),o.p0||0,o.pl||TAU);
   if(o.folds||o.ridge){const a=g.attributes.position,y0=ctrl[0][1],y1=ctrl[ctrl.length-1][1];
     for(let i=0;i<a.count;i++){const x=a.getX(i),y=a.getY(i),z=a.getZ(i),r=Math.hypot(x,z);if(r<.002)continue;const th=Math.atan2(x,z),u=(y-y0)/(y1-y0||1);let k=1;
       if(o.folds){const w=o.foldW?o.foldW(u):(1-u);k+=o.amp*1.25*w*(Math.cos(o.folds*th+Math.sin(th*3)*.6)+.35*Math.cos(o.folds*2.3*th))}
@@ -760,11 +760,12 @@ const t={};
 return t}
 
 /* ---------- 3D stone hall (Three.js r128). Same draw/anim interface as the 2D board. ---------- */
-function make3D(host,onPick){
+async function make3D(host,onPick){const idle=()=>new Promise(r=>setTimeout(r,20));
 const T=THREE,PI=Math.PI,TAU=PI*2;
 let renderer;try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}catch(e){return null}
 const GL2=!!renderer.capabilities.isWebGL2,MOB=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches;
 let QUAL=!GL2?0:(MOB||(navigator.hardwareConcurrency||8)<=4)?1:2;try{const qs=localStorage.getItem('cg_q');if(qs)QUAL=Math.max(0,Math.min(+qs,GL2?2:0))}catch(e){}
+const LITE=QUAL<2;
 renderer.setPixelRatio(Math.min(QUAL?2:1.5,window.devicePixelRatio||1));renderer.shadowMap.autoUpdate=false;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
@@ -781,7 +782,7 @@ function stone(base,dark,light,cracks){return cv(256,256,(g,w,h)=>{g.fillStyle=b
   for(let k=0;k<3500;k++){g.globalAlpha=rnd()*.28;g.fillStyle=rnd()<.55?dark:light;const s=1+rnd()*2.5;g.fillRect(rnd()*w,rnd()*h,s,s)}
   if(cracks){g.globalAlpha=.35;g.strokeStyle=dark;for(let k=0;k<7;k++){g.lineWidth=.6+rnd();g.beginPath();let x=rnd()*w,y=rnd()*h;g.moveTo(x,y);for(let j=0;j<6;j++){x+=(rnd()-.5)*40;y+=(rnd()-.5)*40;g.lineTo(x,y)}g.stroke()}}
   g.globalAlpha=1})}
-function marble(coords){return cv(1024,1024,g=>{const S=128;
+function marble(coords){const n=LITE?512:1024;return cv(n,n,g=>{if(LITE)g.scale(.5,.5);const S=128;
   for(let r=0;r<8;r++)for(let f=0;f<8;f++){const L=(r+f)%2===0,x=f*S,y=r*S,gr=g.createLinearGradient(x,y,x+S,y+S);
     if(L){gr.addColorStop(0,'#f4f5f8');gr.addColorStop(1,'#cdd2dc')}else{gr.addColorStop(0,'#283a66');gr.addColorStop(1,'#0c1430')}
     g.fillStyle=gr;g.fillRect(x,y,S,S);g.save();g.beginPath();g.rect(x,y,S,S);g.clip();
@@ -847,7 +848,7 @@ function cvs(n,f){const c=document.createElement('canvas');c.width=c.height=n;f(
 const MAXANI=renderer.capabilities.getMaxAnisotropy?renderer.capabilities.getMaxAnisotropy():4;
 function ctex(c,srgb){const t=new T.CanvasTexture(c);if(srgb)t.encoding=T.sRGBEncoding;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=MAXANI;return t}
 /* marble: soft clouds, wandering veins in three weights, fine grain and tiny pits */
-function marbleTex(base,vein,vein2,lt){return ctex(cvs(1024,(g,n)=>{g.fillStyle=base;g.fillRect(0,0,n,n);
+function marbleTex(base,vein,vein2,lt){return ctex(cvs(LITE?512:1024,(g,n)=>{g.fillStyle=base;g.fillRect(0,0,n,n);
   g.filter='blur(26px)';for(let k=0;k<80;k++){g.globalAlpha=.07;g.fillStyle=rnd()<.5?vein:lt;g.beginPath();g.arc(rnd()*n,rnd()*n,40+rnd()*170,0,7);g.fill()}
   const vl=(col,w,a,bl,cnt)=>{g.filter=`blur(${bl}px)`;g.strokeStyle=col;g.lineCap='round';for(let k=0;k<cnt;k++){g.globalAlpha=a*(.45+rnd()*.55);let x=rnd()*n,y=-30,an=1+rnd()*1.1,lw=w*(.5+rnd());
     for(let j=0;j<46;j++){an+=(rnd()-.5)*.65;const nx=x+Math.cos(an)*26,ny=y+Math.abs(Math.sin(an))*26+6;g.lineWidth=lw;g.beginPath();g.moveTo(x,y);g.lineTo(nx,ny);g.stroke();x=nx;y=ny;lw*=.985+rnd()*.03;
@@ -864,8 +865,17 @@ const pW=marbleTex('#ece4d3','#7c7263','#a8844c','#fffaf0'),pB=marbleTex('#252c3
 const crackT=ctex(cvs(512,(g,n)=>{g.fillStyle='#000';g.fillRect(0,0,n,n);g.strokeStyle='#fff';g.lineCap='round';
   const br=(x,y,a,len,w,d)=>{for(let i=0;i<len;i++){a+=(rnd()-.5)*.9;const nx=x+Math.cos(a)*10,ny=y+Math.sin(a)*10;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(nx,ny);g.stroke();x=nx;y=ny;w*=.965;if(d<3&&rnd()<.13)br(x,y,a+(rnd()<.5?1:-1)*(.6+rnd()*.6),len*.5|0,w*.75,d+1)}};
   g.filter='blur(.8px)';for(let k=0;k<10;k++)br(rnd()*n,rnd()*n,rnd()*7,30,3.4,0)}),false);
-let envTex=null;try{const es=new T.Scene();es.background=new T.Color(0x0a0d18);const add=(c,x,y,z,w,h)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:c,side:T.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);es.add(m)};
-  add(0xffb070,-6,3,5,4,4);add(0x8fa8ff,6,5,-6,6,3);add(0xffffff,0,9,0,6,6);add(0xff7a30,5,1,4,2,2);envTex=new T.PMREMGenerator(renderer).fromScene(es,.04).texture}catch(e){}
+await idle();
+/* reflection map: six small images with the hall's four light glows painted on. No blur pass, so it costs
+   a few milliseconds instead of seconds the first time on phones, iPads and Windows browsers */
+let envTex=null;try{const N=48,LT=[[[-6,3,5],[1,.69,.44],7],[[6,5,-6],[.56,.66,1],6],[[0,9,0],[1,1,1],9],[[5,1,4],[1,.48,.19],11]].map(([d,c,k])=>{const l=Math.hypot(...d);return[d.map(x=>x/l),c,k]});
+  const FACE=[(u,v)=>[1,-v,-u],(u,v)=>[-1,-v,u],(u,v)=>[u,1,v],(u,v)=>[u,-1,-v],(u,v)=>[u,-v,1],(u,v)=>[-u,-v,-1]];
+  const imgs=FACE.map(F=>{const c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d'),im=g.createImageData(N,N);
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){const d=F((x+.5)/N*2-1,(y+.5)/N*2-1),l=Math.hypot(...d);let r=.039,gg=.051,b=.094;
+      for(const[L,C,k]of LT){const w=Math.exp((( d[0]*L[0]+d[1]*L[1]+d[2]*L[2])/l-1)*k);r+=C[0]*w;gg+=C[1]*w;b+=C[2]*w}
+      const o=(y*N+x)*4;im.data[o]=Math.min(255,r*255);im.data[o+1]=Math.min(255,gg*255);im.data[o+2]=Math.min(255,b*255);im.data[o+3]=255}
+    g.putImageData(im,0,0);return c});
+  envTex=new T.CubeTexture(imgs);envTex.encoding=T.sRGBEncoding;envTex.generateMipmaps=true;envTex.minFilter=T.LinearMipmapLinearFilter;envTex.needsUpdate=true}catch(e){envTex=null}
 function rimify(m,color,str){m.onBeforeCompile=s=>{s.uniforms.rimC={value:new T.Color(color)};s.uniforms.rimS={value:str};
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 rimC;uniform float rimS;').replace('#include <emissivemap_fragment>',
   '#include <emissivemap_fragment>\n float fr=pow(1.0-clamp(dot(normalize(normal),normalize(vViewPosition)),0.0,1.0),2.6);totalEmissiveRadiance+=rimC*fr*rimS;')};return m}
@@ -880,13 +890,15 @@ function aoify(m,o){const pre=m.onBeforeCompile;m.vertexColors=true;
      .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=aoV*aoV;reflectedLight.indirectSpecular*=aoV;reflectedLight.directDiffuse*=mix(.55,1.,aoV);')
      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=sss*aoV;\n#ifdef USE_UV\nif(crackA>0.){float ck=texture2D(crackT,vUv*2.3).r;totalEmissiveRadiance+=crackC*ck*crackA*1.25;}\n#endif')};
   m.customProgramCacheKey=()=>'ao'+(o.key||'');return m}
-function pieceMat(w,brick){const m=new T.MeshPhysicalMaterial(w?{map:pW,roughness:.42,clearcoat:.28,clearcoatRoughness:.35,envMapIntensity:.45}:{map:pB,roughness:.3,metalness:.05,clearcoat:.6,clearcoatRoughness:.2,envMapIntensity:.55});
+function pieceMat(w,brick){const m=PM(w?{map:pW,roughness:.42,clearcoat:.28,clearcoatRoughness:.35,envMapIntensity:.45}:{map:pB,roughness:.3,metalness:.05,clearcoat:.6,clearcoatRoughness:.2,envMapIntensity:.55});
   m.side=T.DoubleSide;m.envMap=envTex;m.bumpMap=brick?brickT:grainT;m.bumpScale=brick?.012:.004;
   const r1=rnd()-.5,r2=rnd()-.5;m.color.setRGB(1+r1*.07,1+r1*.07-r2*.03,1+r1*.07-r2*.05);
   rimify(m,w?0xbfd0ff:0x7f9cff,w?.08:.3);return aoify(m,w?{grime:0x6e604c,edge:0x2a241a,sss:0x140d05,key:'w'}:{grime:0x4a4e5e,edge:0x2c3a5a,key:'b'})}
-const goldW=aoify(new T.MeshPhysicalMaterial({color:0xd8a24a,metalness:1,roughness:.3,clearcoat:.4,envMap:envTex,envMapIntensity:1.1,side:T.DoubleSide}),{grime:0x4a3418,edge:0x3a2a10,key:'g'});
-const goldB=aoify(new T.MeshPhysicalMaterial({color:0xaeb9d0,metalness:1,roughness:.24,clearcoat:.4,envMap:envTex,envMapIntensity:1.1,side:T.DoubleSide}),{grime:0x30364a,edge:0x2a3450,key:'g'});
-const steelM=aoify(new T.MeshPhysicalMaterial({color:0xe3e8f0,metalness:1,roughness:.18,clearcoat:.5,envMap:envTex,envMapIntensity:1.2,side:T.DoubleSide}),{grime:0x50586a,edge:0x30384a,key:'g'});
+const PM=o=>{if(LITE){delete o.clearcoat;delete o.clearcoatRoughness;return new T.MeshStandardMaterial(o)}return new T.MeshPhysicalMaterial(o)};
+const MET=envTex?1:.55;
+const goldW=aoify(PM({color:0xd8a24a,metalness:MET,roughness:.3,clearcoat:.4,envMap:envTex,envMapIntensity:1.1,side:T.DoubleSide}),{grime:0x4a3418,edge:0x3a2a10,key:'g'});
+const goldB=aoify(PM({color:0xaeb9d0,metalness:MET,roughness:.24,clearcoat:.4,envMap:envTex,envMapIntensity:1.1,side:T.DoubleSide}),{grime:0x30364a,edge:0x2a3450,key:'g'});
+const steelM=aoify(PM({color:0xe3e8f0,metalness:MET,roughness:.18,clearcoat:.5,envMap:envTex,envMapIntensity:1.2,side:T.DoubleSide}),{grime:0x50586a,edge:0x30384a,key:'g'});
 const darkW=new T.MeshStandardMaterial({color:0x3a3836,roughness:1,side:T.DoubleSide}),darkB=new T.MeshStandardMaterial({color:0x07080c,roughness:1,side:T.DoubleSide});
 /* volumetric obscurance: voxelise the statue, flood the outside, then count solid cells around each vertex */
 function bakeAO(geos){const vs=MOB?.021:.015,P=6,rA=Math.round(.075/vs),rE=Math.max(1,Math.round(.03/vs)),box=new T.Box3();for(const g of geos){g.computeBoundingBox();box.union(g.boundingBox)}
@@ -914,7 +926,8 @@ function mergeTpl(grp){const bk={main:[],brick:[],dark:[],gold:[],steel:[]};
     for(const g of L){const c=g.attributes.position.count;pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);if(g.attributes.uv)uv.set(g.attributes.uv.array,o*2);o+=c}
     const G=new T.BufferGeometry();G.setAttribute('position',new T.BufferAttribute(pos,3));G.setAttribute('normal',new T.BufferAttribute(nor,3));G.setAttribute('uv',new T.BufferAttribute(uv,2));G.computeBoundingSphere();out[k]=G}
   bakeAO(Object.values(out).filter(Boolean));return out}
-const TPL={};{const src=buildPieces(T);for(const k in src)TPL[k]=mergeTpl(src[k])}
+await idle();
+const TPL={};{const src=buildPieces(T,LITE);await idle();for(const k in src){TPL[k]=mergeTpl(src[k]);await idle()}}
 const rimL=new T.DirectionalLight(0x9fb8ff,1.5);rimL.position.set(5,6,-9);scene.add(rimL);
 const rimL2=new T.DirectionalLight(0xffa868,.75);rimL2.position.set(-7,5,-8);scene.add(rimL2);
 
@@ -1526,6 +1539,11 @@ R.bossWin=async o=>{
   await move(V(q.x+fr.x*3.2,2.2,q.z+fr.z*3.2),V(q.x,1,q.z),40,0,2400,eio,true);
   rageWant=0;g.userData.star=false;await cineOff();
 };
+/* prepare the shaders one part of the hall at a time, so no single step freezes the page */
+const warmP=['R','r','Q','q','K','k'].map((p,j)=>addPiece(p,j));for(const g of warmP)for(const o of g.userData.ol){o.visible=true}warmP[0].userData.ol[0].material=olS;
+{const kids=scene.children.filter(o=>!o.isLight);for(const o of kids)scene.remove(o);for(const o of kids){scene.add(o);try{renderer.compile(scene,cam)}catch(e){}await idle()}}
+/* first plain draw (uploads textures, fills the shadow map), then the picture pipeline, each in its own step */
+try{renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(null);renderer.render(scene,cam)}catch(e){}await idle();try{present(0)}catch(e){}await idle();for(const g of warmP)removePiece(g);
 requestAnimationFrame(frame);
 return R;
 }
@@ -2099,15 +2117,17 @@ function setTab(t){
 }
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b){ac();setTab(b.dataset.tab)}});
 function toggles(){$('#tSound').setAttribute('aria-pressed',st.sound);$('#t3d').setAttribute('aria-pressed',use3d());$('#tCine').setAttribute('aria-pressed',!!st.cine);
-  if(!R3){$('#t3d').disabled=true;$('#t3d').title='3D is not available in this browser (WebGL is off)';$('#tCine').disabled=true}
+  $('#t3d').textContent=R3wait?'3D loading…':'3D statues';$('#t3d').disabled=$('#tCine').disabled=!R3;$('#t3d').title=R3?'':R3wait?'The 3D hall is loading':'3D is not available in this browser (WebGL is off)'
   document.body.classList.toggle('v3d',use3d());if(R3)R3.active=use3d()}
 $('#tSound').addEventListener('click',()=>{st.sound=!st.sound;save();toggles();if(st.sound)SFX.good()});
 $('#t3d').addEventListener('click',()=>{st.view=use3d()?'2d':'3d';save();toggles();redraw()});
 $('#tCine').addEventListener('click',()=>{st.cine=!st.cine;save();toggles()});
 $('#skip').addEventListener('click',()=>R3&&R3.skip());
-try{if(window.THREE)R3=make3D($('#view3d'),i=>{ac();onSq(i)})}catch(e){console.warn('3D off',e);R3=null}
+/* 3D is built after the page is on screen, in small steps, so a phone never freezes; the flat board plays meanwhile */
+let R3wait=!!window.THREE;
+function start3D(){make3D($('#view3d'),i=>{ac();onSq(i)}).then(r=>{R3=r;R3wait=false;toggles();redraw()}).catch(e=>{console.warn('3D off',e);R3=null;R3wait=false;toggles()})}
 window.chessGymTap=i=>onSq(i);
-plLoad();toggles();stats();setTab(st.tab);setTimeout(()=>{try{achCheck()}catch(e){}},1800);
+plLoad();toggles();stats();setTab(st.tab);if(R3wait)requestAnimationFrame(()=>setTimeout(start3D,60));setTimeout(()=>{try{achCheck()}catch(e){}},1800);
 }
 </script>
 </body>
