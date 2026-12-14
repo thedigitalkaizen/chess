@@ -171,6 +171,8 @@ label.chk input{width:20px;height:20px;accent-color:var(--gold)}
 #toast b{display:block;font:800 18px Figtree,sans-serif;color:#fff}
 #toast span{display:block;color:var(--mute);font-size:13px}
 .note{font-size:13px;color:var(--mute);margin:14px 0 0}
+.lesson{line-height:1.55;margin:0 0 6px}.lesson p{margin:0 0 10px}.lesson b{color:var(--gold,#f2c66d)}
+.lvh{margin:18px 0 4px;font-size:15px}.lvh small{display:block;font-weight:400;color:var(--mute);font-size:12.5px;margin-top:2px}
 .tray{display:flex;flex-wrap:wrap;align-items:center;gap:0;min-height:34px}
 .tray .mini{width:28px;height:30px}
 .moves{max-height:170px;overflow:auto;margin-top:12px;border-top:1px solid rgba(255,255,255,.1);padding-top:8px;font-variant-numeric:tabular-nums;display:grid;grid-template-columns:2.4em 1fr 1fr;gap:2px 8px;font-size:15px}
@@ -222,6 +224,7 @@ body.v3d #view3d{display:block}body.v3d #grid,body.v3d #layer,body.v3d .torch{di
   </div>
 </header>
 <nav class="tabs" role="tablist">
+  <button class="tab" role="tab" data-tab="learn">Learn</button>
   <button class="tab" role="tab" data-tab="play">Play</button>
   <button class="tab" role="tab" data-tab="camp">Campaign</button>
   <button class="tab" role="tab" data-tab="tactics">Daily tactics</button>
@@ -2121,6 +2124,182 @@ document.addEventListener('keydown',e=>{if(cur!=='replay'||!RP.id||e.target.clos
   if(e.key==='ArrowRight'){e.preventDefault();acts.rpNext()}else if(e.key==='ArrowLeft'){e.preventDefault();acts.rpBack()}});
 
 Object.assign(MODES,{camp:[campView,()=>{}],open:[openView,openSq],rush:[rushView,rushSq],replay:[replayView,()=>{}],trophy:[trophyView,()=>{}]});
+
+/* ================= Learn: a course from the first move to advanced ideas =================
+   Exercise kinds:
+   path  : move the piece onto each glowing square in turn (the turn comes straight back to you)
+   line  : play the moves in order; the other side's replies are made for you
+   mate1 : any move that gives checkmate
+   mate2 : a first move that forces mate next move, then the mate itself
+   any   : any one of the listed good moves
+   (no exercises: a reading lesson, marked done when you finish reading) */
+const COURSE=[
+ {lv:'Basics',d:'How every piece moves and how a game is won',ls:[
+  {id:'board',t:'The board and the goal',
+   x:'<p>The board has 8 columns called <b>files</b> (a to h) and 8 rows called <b>ranks</b> (1 to 8). Every square has a name, like e4.</p><p>White moves first, then the players take turns. You win by <b>checkmate</b>: attacking the enemy king so it has no way out.</p><p>Each piece moves in its own way. Meet them one by one, starting with the rook.</p>',ex:[]},
+  {id:'rook',t:'The rook',
+   x:'<p>The rook moves in straight lines, up, down, left or right, as far as it likes. It cannot jump over pieces.</p>',
+   ex:[{k:'path',fen:'k7/8/8/8/8/8/1R6/7K w - - 0 1',to:['b6','f6','f3'],q:'Move the rook to each glowing square.'}]},
+  {id:'bishop',t:'The bishop',
+   x:'<p>The bishop moves diagonally, as far as it likes. A bishop that starts on a dark square stays on dark squares all game.</p>',
+   ex:[{k:'path',fen:'k7/8/8/8/8/8/8/2B4K w - - 0 1',to:['f4','d6','b4'],q:'Slide the bishop to each glowing square.'}]},
+  {id:'queen',t:'The queen',
+   x:'<p>The queen moves like a rook and a bishop together: straight or diagonal, any distance. She is the strongest piece.</p>',
+   ex:[{k:'path',fen:'k7/8/8/8/8/8/8/3Q3K w - - 0 1',to:['d4','g7','g2'],q:'Take the queen on a tour of the glowing squares.'}]},
+  {id:'knight',t:'The knight',
+   x:'<p>The knight jumps in an L: two squares one way, then one square to the side. It is the only piece that can jump over others.</p>',
+   ex:[{k:'path',fen:'k7/8/8/8/8/8/8/6NK w - - 0 1',to:['f3','e5','c6'],q:'Hop the knight to each glowing square.'}]},
+  {id:'king',t:'The king',
+   x:'<p>The king moves one square in any direction. It can never move onto a square the enemy attacks.</p>',
+   ex:[{k:'path',fen:'k7/8/8/8/8/8/8/4K3 w - - 0 1',to:['d2','d3','e4'],q:'Walk the king to each glowing square.'}]},
+  {id:'pawn',t:'The pawn',
+   x:'<p>Pawns move straight forward one square. On its first move a pawn may go two. Pawns never move backwards.</p><p>Pawns capture differently: one square <b>diagonally</b> forward.</p>',
+   ex:[{k:'path',fen:'k7/8/8/8/8/8/4P3/7K w - - 0 1',to:['e4','e5'],q:'Push the pawn two squares, then one more.'},
+       {k:'line',fen:'k7/8/8/3p4/4P3/8/8/7K w - - 0 1',line:'exd5',q:'Capture the black pawn with your pawn.'}]},
+  {id:'value',t:'Capturing and piece values',
+   x:'<p>You capture by moving onto an enemy piece. Rough values help you trade well: pawn 1, knight 3, bishop 3, rook 5, queen 9. The king is priceless.</p>',
+   ex:[{k:'line',fen:'k7/8/8/2r5/4p3/3N4/8/7K w - - 0 1',line:'Nxc5',q:'Your knight can take a pawn or a rook. Take the more valuable piece.'}]}
+ ]},
+ {lv:'Rules that win games',d:'Check, checkmate, stalemate and the three special moves',ls:[
+  {id:'check',t:'Check',
+   x:'<p>When the king is attacked, it is in <b>check</b>. You must get out of check at once in one of three ways: move the king, block the attack, or capture the attacker.</p>',
+   ex:[{k:'line',fen:'k7/8/8/8/8/8/4r3/4K3 w - - 0 1',line:'Kxe2',q:'Your king is in check from the rook. Get out of check by capturing it.'}]},
+  {id:'mate',t:'Checkmate',
+   x:'<p>Checkmate is check with no way out. The game ends at once. A king trapped behind its own pawns is a classic target: the <b>back-rank mate</b>.</p>',
+   ex:[{k:'mate1',fen:'6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1',q:'Checkmate in one move.'}]},
+  {id:'stale',t:'Stalemate: the trap to avoid',
+   x:'<p>If the side to move is <b>not</b> in check but has no legal move, it is stalemate and the game is a draw. When you are winning, always leave the enemy king a move until you deliver mate.</p><p>Here Qf7 would be stalemate. Find the real mate.</p>',
+   ex:[{k:'mate1',fen:'7k/8/6K1/8/8/8/8/5Q2 w - - 0 1',q:'Checkmate in one, without stalemating.'}]},
+  {id:'castle',t:'Castling',
+   x:'<p>Once per game the king can castle: it moves two squares toward a rook, and the rook jumps to its other side. The king and that rook must not have moved, the squares between must be empty, and the king may not castle out of, through or into check.</p><p>Castling tucks your king away and brings your rook into play.</p>',
+   ex:[{k:'line',fen:'r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1',line:'O-O',q:'Castle on the king side: move your king two squares to the right.'}]},
+  {id:'promo',t:'Promotion',
+   x:'<p>A pawn that reaches the last rank turns into a queen, rook, bishop or knight. Almost always you choose a queen.</p>',
+   ex:[{k:'line',fen:'8/4P3/8/8/8/8/k7/4K3 w - - 0 1',line:'e8=Q',q:'Push the pawn to the last rank to make a queen.'}]},
+  {id:'ep',t:'En passant',
+   x:'<p>If an enemy pawn moves two squares and lands right beside your pawn, you may capture it as if it had moved only one. You must do it on the very next move or the chance is gone.</p>',
+   ex:[{k:'line',fen:'4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1',line:'exd6',q:'Black just played d7 to d5. Capture it en passant: your pawn goes to d6.'}]}
+ ]},
+ {lv:'Tactics',d:'Short tricks that win material',ls:[
+  {id:'fork',t:'The fork',
+   x:'<p>A fork attacks two pieces at once. The opponent can only save one. Knights are famous forkers because their jumps are hard to see.</p>',
+   ex:[{k:'line',fen:'q3k3/8/8/1N6/8/8/8/4K3 w - - 0 1',line:'Nc7+ Kd7 Nxa8',q:'Fork the king and queen with your knight, then collect the queen.'}]},
+  {id:'pin',t:'The pin',
+   x:'<p>A pin attacks a piece that cannot move without exposing something more valuable behind it. If the piece behind is the king, the pinned piece cannot legally move at all.</p>',
+   ex:[{k:'line',fen:'r3k3/8/2n5/8/8/8/8/4KB2 w - - 0 1',line:'Bb5',q:'Pin the knight on c6 to the black king.'}]},
+  {id:'skewer',t:'The skewer',
+   x:'<p>A skewer is a pin in reverse: you attack a valuable piece, it moves away, and you capture the piece behind it.</p>',
+   ex:[{k:'line',fen:'8/8/4k2q/8/8/8/8/R3K3 w - - 0 1',line:'Ra6+ Ke5 Rxh6',q:'Check the king along the 6th rank, then take the queen behind it.'}]},
+  {id:'disc',t:'The discovered attack',
+   x:'<p>Move one piece out of the way and the piece behind it attacks. If the moving piece makes a threat too, you have two attacks at once. When both pieces give check, it is a <b>double check</b>: the king must move, because nothing can block or capture two attackers.</p>',
+   ex:[{k:'line',fen:'4k3/8/8/1q6/4N3/8/8/4R2K w - - 0 1',line:'Nd6+ Kd8 Nxb5',q:'Move the knight to give double check (knight and rook), then take the queen it also attacks.'}]}
+ ]},
+ {lv:'Mating patterns',d:'Mates every player should see in a flash',ls:[
+  {id:'ladder',t:'The ladder mate',
+   x:'<p>Two rooks walk the king to the edge: one rook cuts off a rank, the other gives check on the next one, and they take turns.</p>',
+   ex:[{k:'line',fen:'6k1/8/8/8/8/8/1R6/R5K1 w - - 0 1',line:'Rb7 Kf8 Ra8#',q:'Cut the king off on the 7th rank, then mate on the 8th.'}]},
+  {id:'smother',t:'The smothered mate',
+   x:'<p>When a king is boxed in by its own pieces, a single knight check can be mate. No other piece can do this.</p>',
+   ex:[{k:'mate1',fen:'6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1',q:'Smother the king with one knight move.'}]},
+  {id:'backrank',t:'Back rank, with a defender',
+   x:'<p>A rook guarding the back rank looks safe. But if you can take it with check, the guard is gone and the mate lands.</p>',
+   ex:[{k:'mate1',fen:'4r1k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1',q:'Checkmate in one.'}]},
+  {id:'arab',t:'The Arabian mate',
+   x:'<p>A rook and a knight work together in the corner: the knight guards the squares the rook cannot.</p>',
+   ex:[{k:'mate1',fen:'7k/8/5N2/8/8/8/8/6RK w - - 0 1',q:'Mate the cornered king with your rook.'}]},
+  {id:'m2',t:'Thinking two moves ahead',
+   x:'<p>Strong players look at <b>checks, captures and threats</b> first, for both sides. A quiet move that takes away escape squares often sets up mate on the next move.</p>',
+   ex:[{k:'mate2',fen:'6k1/8/8/8/8/8/R7/1R4K1 w - - 0 1',q:'Mate in two. Your first move does not need to be a check.'}]}
+ ]},
+ {lv:'Advanced',d:'Openings, endgames and how to plan',ls:[
+  {id:'open',t:'Opening principles',
+   x:'<p>In the first moves: take the centre with a pawn, bring out knights and bishops, castle early, and do not move the same piece twice without a reason. Do not bring the queen out early, where she can be chased.</p>',
+   ex:[{k:'any',fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',ok:['e4','d4','c4','Nf3'],q:'Play a good first move that fights for the centre.'}]},
+  {id:'oppo',t:'King and pawn endgames: the opposition',
+   x:'<p>When two kings face each other with one square between them, the side that does <b>not</b> have to move holds the <b>opposition</b>. With the opposition, your king can push past the enemy king and escort a pawn home.</p><p>Rule of thumb: get your king in front of your pawn, not behind it.</p>',ex:[]},
+  {id:'zug',t:'Zugzwang',
+   x:'<p>Zugzwang means any move makes your position worse, but you have to move. It happens mostly in endgames. Sometimes the strongest move is a quiet waiting move that hands the problem to your opponent.</p>',ex:[]},
+  {id:'rook-end',t:'Rook endgames: Lucena and Philidor',
+   x:'<p><b>Lucena</b> (winning): your pawn is on the 7th, your king in front of it. Bring your rook to the 4th rank and <b>build a bridge</b>, so the rook can block checks while the king steps out.</p><p><b>Philidor</b> (drawing): when defending, keep your rook on your 3rd rank so the enemy king cannot come forward. Once the pawn advances, swing the rook behind and check from far away.</p>',ex:[]},
+  {id:'plan',t:'Making a plan',
+   x:'<p>After the opening, ask three questions. Where is the weakest enemy piece or pawn? Which of my pieces is doing the least? Where will the fight happen? Improve your worst piece, aim at their weakness, and open lines where you are stronger.</p><p>Then use the Play tab and Mistake review to practise it for real.</p>',ex:[]}
+ ]}
+];
+
+/* ---------- lesson player ---------- */
+const LN={l:null,lv:0,ex:0,s:null,side:'w',ti:0,ply:0,mv:[],sel:-1,last:null,hint:null,busy:false,done:false,msg:'',cls:'',gen:0,miss:0,read:false};
+const lnAll=()=>COURSE.flatMap((c,i)=>c.ls.map(l=>Object.assign(l,{lvi:i})));
+const lnFind=id=>lnAll().find(l=>l.id===id);
+function lnStart(id){const l=lnFind(id);Object.assign(LN,{l,ex:0,done:false,miss:0,read:!l.ex.length});LN.gen++;if(l.ex.length)lnEx(0);else{LN.s=null;LN.msg='';LN.cls=''}learnView()}
+function lnEx(i){const e=LN.l.ex[i],s=Chess.parse(e.fen);
+  Object.assign(LN,{ex:i,e,s,side:s.t,ti:0,ply:0,sel:-1,last:null,hint:null,busy:false,msg:e.q,cls:''});
+  LN.mv=[];if(e.k==='line'){let t=s;for(const san of e.line.split(' ')){const m=sanFind(t,san);LN.mv.push(m);t=Chess.make(t,m)}}}
+function lnWin(){const l=LN.l;
+  if(LN.ex<l.ex.length-1){LN.cls='ok';LN.msg='Well done. On to the next exercise.';SFX.good();const g=LN.gen;LN.busy=true;learnView();
+    setTimeout(()=>{if(g!==LN.gen)return;lnEx(LN.ex+1);learnView()},1100);return}
+  lnFinish()}
+function lnFinish(){const l=LN.l;LN.done=true;LN.busy=false;st.learn=st.learn||{};const stars=l.ex.length?(LN.miss?LN.miss<=2?2:1:3):3;st.learn[l.id]=Math.max(st.learn[l.id]||0,stars);save();
+  LN.cls='ok';LN.msg=l.ex.length?(LN.miss?`Lesson complete with ${LN.miss} slip${LN.miss===1?'':'s'}. Run it again for three stars.`:'Lesson complete. Perfect.'):'Lesson read.';
+  if(cur==='learn'){fxText(l.ex.length?'LESSON DONE!':'READ!');SFX.win();if(stars===3&&l.ex.length)confetti()}
+  try{achCheck()}catch(e){}learnView()}
+function lnWrong(t){LN.miss++;LN.cls='no';LN.msg=t;SFX.wrong();fxText('TRY AGAIN','bad');learnView()}
+async function lnPlay(m){const e=LN.e,g=LN.gen;LN.sel=-1;LN.hint=null;
+  if(e.k==='line'){const want=LN.mv[LN.ply];if(uci(m)!==uci(want)){lnWrong(`${esc(Chess.san(LN.s,m))} is legal, but not the idea here. Look again, or press Show me.`);return}}
+  if(e.k==='any'&&!e.ok.includes(Chess.san(LN.s,m).replace(/[+#]/g,''))){lnWrong(`${esc(Chess.san(LN.s,m))} is not one of the best starts. Think centre.`);return}
+  if(e.k==='mate1'&&!Chess.isMate(Chess.make(LN.s,m))){lnWrong(`${esc(Chess.san(LN.s,m))} is not checkmate. The king still has a way out.`);return}
+  if(e.k==='mate2'&&LN.ply===0&&!Chess.isMate(Chess.make(LN.s,m))&&!Chess.mateIn(LN.s,2)){lnWrong('No mate here.');return}
+  if(e.k==='mate2'){const s2=Chess.make(LN.s,m);if(LN.ply===0&&!Chess.isMate(s2)){const rs=Chess.legal(s2);if(!rs.length||!rs.every(r=>Chess.matingMoves(Chess.make(s2,r),1).length)){lnWrong(`After ${esc(Chess.san(LN.s,m))} Black escapes. Take away the king's squares first.`);return}}
+    if(LN.ply===1&&!Chess.isMate(s2)){lnWrong(`${esc(Chess.san(LN.s,m))} is not mate. Look for the check that leaves no escape.`);return}}
+  if(e.k==='path'&&Chess.nm(m.to)!==e.to[LN.ti]&&LN.ti<e.to.length){LN.cls='';LN.msg='Legal move. Now head for the glowing square.'}
+  LN.busy=true;learnView();await animMove(m,LN.s.b,{quick:true});if(g!==LN.gen)return;
+  LN.s=Chess.make(LN.s,m);LN.last=[m.from,m.to];LN.ply++;LN.busy=false;
+  if(e.k==='path'){LN.s.t=LN.side;LN.s.ep=-1;if(Chess.nm(m.to)===e.to[LN.ti]){LN.ti++;SFX.good();if(LN.ti>=e.to.length){lnWin();return}LN.cls='ok';LN.msg='Nice. Next glowing square.'}learnView();return}
+  if(e.k==='any'||e.k==='mate1'){lnWin();return}
+  if(e.k==='mate2'){if(Chess.isMate(LN.s)){lnWin();return}
+    LN.busy=true;LN.cls='';LN.msg='Good. Black replies...';learnView();await wait(450);if(g!==LN.gen)return;
+    const rs=Chess.legal(LN.s),r=rs.sort((a,b)=>Chess.matingMoves(Chess.make(LN.s,b),1).length-Chess.matingMoves(Chess.make(LN.s,a),1).length).pop()||rs[0];
+    await animMove(r,LN.s.b,{quick:true});if(g!==LN.gen)return;LN.s=Chess.make(LN.s,r);LN.last=[r.from,r.to];LN.ply++;LN.busy=false;LN.msg='Now deliver mate.';learnView();return}
+  /* line: make the scripted reply, if any */
+  if(LN.ply>=LN.mv.length){lnWin();return}
+  LN.busy=true;LN.cls='';LN.msg='Correct. Black replies...';learnView();await wait(450);if(g!==LN.gen)return;
+  const r=LN.mv[LN.ply];await animMove(r,LN.s.b,{quick:true});if(g!==LN.gen)return;LN.s=Chess.make(LN.s,r);LN.last=[r.from,r.to];LN.ply++;LN.busy=false;
+  if(LN.ply>=LN.mv.length){lnWin();return}LN.msg='Your move. '+e.q;learnView()}
+function learnSq(i){if(!LN.l||LN.busy||LN.done||!LN.s)return;
+  if(LN.sel>=0){const m=Chess.legal(LN.s).find(m=>m.from===LN.sel&&m.to===i&&(!m.promo||m.promo.toLowerCase()==='q'));if(m){lnPlay(m);return}}
+  const p=LN.s.b[i];LN.sel=p&&Chess.col(p)===LN.s.t&&LN.sel!==i?i:-1;if(LN.sel>=0)SFX.pick();learnView()}
+function lnAnswer(){const e=LN.e,s=LN.s;if(!e||!s)return null;
+  if(e.k==='line')return LN.mv[LN.ply];
+  if(e.k==='any')return sanFind(s,e.ok[0]);
+  if(e.k==='mate1')return Chess.matingMoves(s,1)[0];
+  if(e.k==='mate2')return Chess.matingMoves(s,LN.ply?1:2)[0];
+  if(e.k==='path'){const t=Chess.sq(e.to[LN.ti]);return Chess.legal(s).find(m=>m.to===t)||null}return null}
+function learnView(){
+  if(!LN.l){draw({b:Chess.parse(START).b});const done=st.learn||{};const all=lnAll(),n=all.filter(l=>done[l.id]).length;
+    const next=all.find(l=>!done[l.id]);
+    panel.innerHTML=`<h2>Learn chess</h2><p class="sub">From how the pieces move to mating patterns and endgames. ${n} of ${all.length} lessons done.</p>
+    <div class="meter"><i style="width:${n/all.length*100}%"></i></div>
+    ${next?`<div class="acts"><button class="btn pri" data-act="lnGo" data-k="${next.id}">${n?'Continue':'Start'}: ${esc(next.t)}</button></div>`:'<div class="msg ok">Course complete. Keep it sharp with Daily tactics and Puzzle Rush.</div>'}
+    ${COURSE.map((c,ci)=>`<h3 class="lvh">${ci+1}. ${esc(c.lv)} <small>${esc(c.d)}</small></h3><div class="cards">${c.ls.map((l,li)=>`<button class="card" data-act="lnGo" data-k="${l.id}"><span class="num">${li+1}</span><span><b>${esc(l.t)}</b><small>${l.ex.length?l.ex.length+' exercise'+(l.ex.length>1?'s':''):'Reading'}</small></span>${done[l.id]?starStr(done[l.id]):'<span class="sub">New</span>'}</button>`).join('')}</div>`).join('')}`;return}
+  const l=LN.l,all=lnAll(),ix=all.indexOf(l),nx=all[ix+1];
+  if(LN.s){const dots=new Set();if(LN.sel>=0)for(const m of Chess.legal(LN.s))if(m.from===LN.sel)dots.add(m.to);
+    const tg=LN.e.k==='path'&&LN.ti<LN.e.to.length?Chess.sq(LN.e.to[LN.ti]):-1;
+    draw({b:LN.s.b,sel:LN.sel,dots,last:LN.last,target:tg,hint:LN.hint?LN.hint[0]:-1,hint2:LN.hint?LN.hint[1]:-1})}
+  else draw({b:Chess.parse(START).b});
+  panel.innerHTML=`<h2>${esc(l.t)}</h2><p class="sub">${esc(COURSE[l.lvi].lv)} · lesson ${COURSE[l.lvi].ls.indexOf(l)+1} of ${COURSE[l.lvi].ls.length}${l.ex.length?` · exercise ${Math.min(LN.ex+1,l.ex.length)} of ${l.ex.length}`:''}</p>
+  <div class="lesson">${l.x}</div>
+  ${l.ex.length?`<div class="msg ${LN.cls}">${LN.msg}</div>`:''}
+  <div class="acts">${l.ex.length&&!LN.done?`<button class="btn" data-act="lnShow" ${LN.busy?'disabled':''}>Show me</button><button class="btn" data-act="lnRetry">Restart</button>`:''}
+  ${!l.ex.length&&!LN.done?`<button class="btn pri" data-act="lnRead">I've read this</button>`:''}
+  ${LN.done&&nx?`<button class="btn pri" data-act="lnGo" data-k="${nx.id}">Next: ${esc(nx.t)}</button>`:''}
+  ${LN.done&&l.ex.length?`<button class="btn" data-act="lnRetry">Again</button>`:''}
+  <button class="btn" data-act="lnList">All lessons</button></div>
+  ${l.ex.length?'<p class="note">Tap a piece, then tap where it should go. "Show me" lights up the answer but counts as a slip.</p>':''}`}
+acts.lnGo=t=>lnStart(t.dataset.k);
+acts.lnList=()=>{LN.gen++;LN.l=null;learnView()};
+acts.lnRetry=()=>lnStart(LN.l.id);
+acts.lnRead=()=>lnFinish();
+acts.lnShow=()=>{if(LN.busy||LN.done)return;const m=lnAnswer();if(!m)return;LN.miss++;LN.hint=[m.from,m.to];LN.cls='';LN.msg='Play the glowing move: '+esc(Chess.san(LN.s,m))+'.';learnView()};
+Object.assign(MODES,{learn:[learnView,learnSq]});
 
 function setTab(t){
   if(!MODES[t])t='play';cur=t;st.tab=t;save();
