@@ -581,7 +581,9 @@ async function anim2(m,b,o={}){
 }
 /* Original carved-stone statue chess set v2 (Three.js r128). buildPieces(T) -> {p,r,n,b,q,k} templates.
    Smooth sculpted geometry. mesh.userData.dark = recess/shadow material, userData.brick = masonry texture. */
-function buildPieces(T,lite){
+/* built one piece type per step (a generator), so a slow phone never freezes for long */
+function buildPieces(T,lite){const it=pieceSteps(T,lite);let r;while(!(r=it.next()).done);return r.value}
+function* pieceSteps(T,lite){
 /* phones: the same shapes with about half the round detail */
 if(lite){const R=T,h=(n,lo)=>Math.max(lo,Math.round(n*.5));T=Object.create(R);
   T.SphereGeometry=function(r,w=32,ht=16,...a){return new R.SphereGeometry(r,h(w,8),h(ht,6),...a)};
@@ -651,7 +653,7 @@ const t={};
  M(g,cyl(.013,.015,1.08,16),.205,B+.54,.155);
  M(g,ext([[0,.13],[.03,.06],[.026,.0],[0,-.025],[-.026,0],[-.03,.06]],.01,.006,{smooth:true}),.205,B+1.12,.155,0,PI/2,0,null,S);
  M(g,cyl(.018,.014,.03,16),.205,B+1.08,.155,0,0,0,null,G);
- t.p=g}
+ t.p=g;yield['p',g]}
 
 /* ---------- ROOK: masonry keep ---------- */
 {const g=new T.Group();plinth(g,'r');
@@ -669,7 +671,7 @@ const t={};
  M(g,facet(lathe([[.12,B+.8],[.12,B+1.02],[.15,B+1.06],[.001,B+1.06]],{seg:8})),0,0,0,0,PI/8,0,null,BR);
  for(let k=0;k<8;k++){const a=k/8*TAU;M(g,ext([[-.03,0],[.03,0],[.03,.06],[-.03,.06]],.035,.006),Math.sin(a)*.135,B+1.06,Math.cos(a)*.135,0,a,0)}
  M(g,ext([[-.012,0],[.012,0],[.012,.06],[0,.075],[-.012,.06]],.04,.003),0,B+.9,.12,0,0,0,null,D);
- t.r=g}
+ t.r=g;yield['r',g]}
 
 /* ---------- KNIGHT: armoured war-horse ---------- */
 {const g=new T.Group();plinth(g,'n');
@@ -691,7 +693,7 @@ const t={};
  for(let k=0;k<13;k++){const u=k/12,y=H+.86-u*.7,z=-.1-u*.14-Math.sin(u*PI)*.03;
    M(g,ext([[0,0],[.06,.02],[.1,-.03],[.07,.0],[.02,-.05]],.045,.012,{smooth:true}),(k%2?.015:-.015),y,z,0,PI/2,-.9+u*.5)}
  M(g,tube([[0,H+.86,.02],[0,H+.84,-.07]],.03));
- t.n=g}
+ t.n=g;yield['n',g]}
 
 /* ---------- BISHOP: hooded seer ---------- */
 {const g=new T.Group();plinth(g,'b');
@@ -710,7 +712,7 @@ const t={};
  M(g,tube([[.27,B+1.5,.13],[.27,B+1.6,.13],[.3,B+1.67,.13],[.35,B+1.64,.13],[.355,B+1.57,.13],[.33,B+1.55,.13]],.013,{seg:40}),0,0,0,0,0,0,null,G);
  M(g,sph(.03,16,12),.27,B+1.49,.13,0,0,0,null,G);
  hand(g,.25,B+.86,.15,.036);
- t.b=g}
+ t.b=g;yield['b',g]}
 
 /* ---------- QUEEN: crowned sovereign ---------- */
 {const g=new T.Group();plinth(g,'q');
@@ -734,7 +736,7 @@ const t={};
  M(g,sph(.025,16,12),.243,B+.55,.17,0,0,0,null,G);
  M(g,ext([[0,.075],[.018,.02],[.075,0],[.018,-.02],[0,-.075],[-.018,-.02],[-.075,0],[-.018,.02]],.016,.006),.255,B+1.4,.17,0,0,0,null,G);
  M(g,sph(.022,16,12),.252,B+1.33,.17,0,0,0,null,G);
- t.q=g}
+ t.q=g;yield['q',g]}
 
 /* ---------- KING: armoured warlord on a great sword ---------- */
 {const g=new T.Group();plinth(g,'k');
@@ -763,7 +765,7 @@ const t={};
  M(g,cyl(.02,.02,.1,16),0,B+.75,.36);
  for(let k=0;k<4;k++)M(g,tor(.021,.005,16),0,B+.715+k*.02,.36,PI/2,0,0,null,G);
  M(g,sph(.034,20,14),0,B+.82,.36,0,0,0,[1,.8,1],G);
- t.k=g}
+ t.k=g;yield['k',g]}
 return t}
 
 /* ---------- 3D stone hall (Three.js r128). Same draw/anim interface as the 2D board. ---------- */
@@ -873,7 +875,7 @@ const pW=marbleTex('#ece4d3','#7c7263','#a8844c','#fffaf0'),pB=marbleTex('#252c3
 const crackT=ctex(cvs(512,(g,n)=>{g.fillStyle='#000';g.fillRect(0,0,n,n);g.strokeStyle='#fff';g.lineCap='round';
   const br=(x,y,a,len,w,d)=>{for(let i=0;i<len;i++){a+=(rnd()-.5)*.9;const nx=x+Math.cos(a)*10,ny=y+Math.sin(a)*10;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(nx,ny);g.stroke();x=nx;y=ny;w*=.965;if(d<3&&rnd()<.13)br(x,y,a+(rnd()<.5?1:-1)*(.6+rnd()*.6),len*.5|0,w*.75,d+1)}};
   g.filter='blur(.8px)';for(let k=0;k<10;k++)br(rnd()*n,rnd()*n,rnd()*7,30,3.4,0)}),false);
-await idle();DG.stage='reflections';
+await idle();DG.stage='reflections';DG.pct=10;
 /* reflection map: six small images with the hall's four light glows painted on. No blur pass, so it costs
    a few milliseconds instead of seconds the first time on phones, iPads and Windows browsers */
 let envTex=null;try{const N=48,LT=[[[-6,3,5],[1,.69,.44],7],[[6,5,-6],[.56,.66,1],6],[[0,9,0],[1,1,1],9],[[5,1,4],[1,.48,.19],11]].map(([d,c,k])=>{const l=Math.hypot(...d);return[d.map(x=>x/l),c,k]});
@@ -934,8 +936,8 @@ function mergeTpl(grp){const bk={main:[],brick:[],dark:[],gold:[],steel:[]};
     for(const g of L){const c=g.attributes.position.count;pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);if(g.attributes.uv)uv.set(g.attributes.uv.array,o*2);o+=c}
     const G=new T.BufferGeometry();G.setAttribute('position',new T.BufferAttribute(pos,3));G.setAttribute('normal',new T.BufferAttribute(nor,3));G.setAttribute('uv',new T.BufferAttribute(uv,2));G.computeBoundingSphere();out[k]=G}
   bakeAO(Object.values(out).filter(Boolean));return out}
-await idle();DG.stage='carving pieces';
-const TPL={};{const src=buildPieces(T,LITE);await idle();for(const k in src){DG.stage='shading '+k;TPL[k]=mergeTpl(src[k]);await idle()}}
+await idle();DG.stage='carving pieces';DG.pct=15;
+const TPL={};{const it=pieceSteps(T,LITE);let n=0;for(;;){const r=it.next();if(r.done)break;await idle();const[k,g]=r.value;DG.stage='shading '+k;DG.pct=20+Math.round(++n*8);TPL[k]=mergeTpl(g);await idle()}}
 const rimL=new T.DirectionalLight(0x9fb8ff,1.5);rimL.position.set(5,6,-9);scene.add(rimL);
 const rimL2=new T.DirectionalLight(0xffa868,.75);rimL2.position.set(-7,5,-8);scene.add(rimL2);
 
@@ -1550,16 +1552,11 @@ R.bossWin=async o=>{
 };
 /* prepare the shaders one part of the hall at a time, so no single step freezes the page */
 DG.stage='preparing shaders';const warmP=['R','r','Q','q','K','k'].map((p,j)=>addPiece(p,j));for(const g of warmP)for(const o of g.userData.ol){o.visible=true}warmP[0].userData.ol[0].material=olS;
-/* hand every shader to the browser at once without waiting on each link (that wait is what froze Windows and phones);
-   with KHR_parallel_shader_compile the browser builds them in the background while the page stays responsive */
-{const gl=renderer.getContext(),PSC_=gl.getExtension('KHR_parallel_shader_compile');renderer.debug.checkShaderErrors=false;
- try{renderer.compile(scene,cam);for(const m of POSTM){fsQuad.material=m;renderer.compile(fsScene,fsCam)}}catch(e){}
- if(PSC_){const t0=performance.now();while(performance.now()-t0<30000){let done=true;for(const p of renderer.info.programs)if(!gl.getProgramParameter(p.program,PSC_.COMPLETION_STATUS_KHR)){done=false;break}if(done)break;await idle()}}
- DG.shaders=renderer.info.programs.length+(PSC_?' parallel':' serial');renderer.debug.checkShaderErrors=true}
+/* shaders are built by the first draw below, one statue part at a time, so no single step freezes the page */
 /* first plain draw (uploads textures, fills the shadow map), then the picture pipeline, each in its own step */
 DG.stage='first draw';
-{const units=[];for(const k of scene.children){if(k.isLight)continue;if(k===pieces)units.push(...k.children);else units.push(k)}
- const was=units.map(o=>o.visible);for(let i=0;i<units.length;i++){units.forEach((o,j)=>o.visible=j===i&&was[j]);if(!was[i])continue;try{renderer.shadowMap.needsUpdate=true;present(0)}catch(e){}await idle()}
+{const units=[];for(const k of scene.children){if(k.isLight)continue;if(k===pieces){k.traverse(o=>{if(o.isMesh)units.push(o)})}else units.push(k)}
+ const was=units.map(o=>o.visible);for(let i=0;i<units.length;i++){units.forEach((o,j)=>o.visible=j===i&&was[j]);if(!was[i])continue;DG.pct=70+Math.round(i/units.length*29);try{renderer.shadowMap.needsUpdate=true;present(0)}catch(e){}await idle()}
  units.forEach((o,j)=>o.visible=was[j]);try{present(0)}catch(e){}await idle()}for(const g of warmP)removePiece(g);
 DG.stage='running';
 requestAnimationFrame(frame);
@@ -2149,7 +2146,7 @@ addEventListener('cg3dslow',()=>{if(st.view==='2d')return;st.view='2d';save();to
 if(/[?&]debug/.test(location.search)){const D=window.__cgDiag=window.__cgDiag||{},errs=[];addEventListener('error',e=>errs.push(String(e.message||e).slice(0,90)));addEventListener('unhandledrejection',e=>errs.push(String(e.reason).slice(0,90)));
   const box=document.createElement('div');box.style.cssText='position:fixed;left:6px;bottom:6px;z-index:9999;background:rgba(0,0,0,.85);color:#9f9;font:11px/1.35 monospace;padding:6px 8px;border-radius:6px;max-width:94vw;white-space:pre-wrap;pointer-events:none';document.body.appendChild(box);
   const t0=performance.now();setInterval(()=>{box.textContent=['build 14 Dec b','t '+((performance.now()-t0)/1000).toFixed(1)+'s  3D: '+(R3?'on':R3wait?'loading':'off')+'  view '+(st.view||'3d'),'step '+(D.stage||'-')+'  q'+D.q+(D.lite?' lite':'')+(D.gl2?' gl2':' gl1'),'fps '+(D.fps??'-')+'  cpu '+(D.cpuMs??'-')+'ms','gpu '+(D.gpu||'?'),'dpr '+devicePixelRatio+'  mem '+(navigator.deviceMemory||'?')+'GB  cores '+(navigator.hardwareConcurrency||'?')].concat(errs.slice(-3).map(e=>'ERR '+e)).join('\n')},500)}
-function start3D(){make3D($('#view3d'),i=>{ac();onSq(i)}).then(r=>{R3=r;R3wait=false;toggles();redraw()}).catch(e=>{console.warn('3D off',e);R3=null;R3wait=false;toggles()})}
+function start3D(){const D=window.__cgDiag=window.__cgDiag||{},pt=setInterval(()=>{if(!R3wait)return clearInterval(pt);$('#t3d').textContent='3D loading '+(D.pct||3)+'%'},400);make3D($('#view3d'),i=>{ac();onSq(i)}).then(r=>{R3=r;R3wait=false;toggles();redraw()}).catch(e=>{console.warn('3D off',e);R3=null;R3wait=false;toggles()})}
 window.chessGymTap=i=>onSq(i);
 plLoad();toggles();stats();setTab(st.tab);if(R3wait)requestAnimationFrame(()=>setTimeout(start3D,60));setTimeout(()=>{try{achCheck()}catch(e){}},1800);
 }
