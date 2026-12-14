@@ -582,13 +582,20 @@ async function anim2(m,b,o={}){
 /* Original carved-stone statue chess set v2 (Three.js r128). buildPieces(T) -> {p,r,n,b,q,k} templates.
    Smooth sculpted geometry. mesh.userData.dark = recess/shadow material, userData.brick = masonry texture. */
 function buildPieces(T,lite){
+/* phones: the same shapes with about half the round detail */
+if(lite){const R=T,h=(n,lo)=>Math.max(lo,Math.round(n*.5));T=Object.create(R);
+  T.SphereGeometry=function(r,w=32,ht=16,...a){return new R.SphereGeometry(r,h(w,8),h(ht,6),...a)};
+  T.TorusGeometry=function(r,t,rs=8,ts=6,...a){return new R.TorusGeometry(r,t,h(rs,4),h(ts,8),...a)};
+  T.TubeGeometry=function(c,ts=64,r,rs=8,cl){return new R.TubeGeometry(c,h(ts,6),r,h(rs,5),cl)};
+  T.CylinderGeometry=function(a,b,ht,rs=8,...x){return new R.CylinderGeometry(a,b,ht,h(rs,6),...x)};
+  T.LatheGeometry=function(p,seg=12,...a){return new R.LatheGeometry(p,Math.max(12,Math.round(seg*.6)),...a)}}
 const PI=Math.PI,TAU=PI*2,B=.3,V2=(x,y)=>new T.Vector2(x,y),V3=(x,y,z)=>new T.Vector3(x,y,z);
 function M(g,geo,x=0,y=0,z=0,rx=0,ry=0,rz=0,s,opt){const m=new T.Mesh(geo);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);if(s)m.scale.set(s[0],s[1],s[2]);
   m.userData=Object.assign({},opt||{});g.add(m);return m}
 const D={dark:true},BR={brick:true},G={gold:true},S={steel:true};
 /* smooth lathe through control points, optional fabric folds / front ridge */
-function lathe(ctrl,o={}){const pts=new T.SplineCurve(ctrl.map(p=>V2(p[0],p[1]))).getPoints(o.res||(lite?36:56));if(o.closeTop)pts.push(V2(.0005,pts[pts.length-1].y));if(o.closeBot)pts.unshift(V2(.0005,pts[0].y));
-  const g=new T.LatheGeometry(pts,o.seg||(lite?40:64),o.p0||0,o.pl||TAU);
+function lathe(ctrl,o={}){const pts=new T.SplineCurve(ctrl.map(p=>V2(p[0],p[1]))).getPoints(o.res?(lite?Math.round(o.res*.6):o.res):(lite?26:56));if(o.closeTop)pts.push(V2(.0005,pts[pts.length-1].y));if(o.closeBot)pts.unshift(V2(.0005,pts[0].y));
+  const g=new T.LatheGeometry(pts,o.seg||(lite?46:64),o.p0||0,o.pl||TAU);
   if(o.folds||o.ridge){const a=g.attributes.position,y0=ctrl[0][1],y1=ctrl[ctrl.length-1][1];
     for(let i=0;i<a.count;i++){const x=a.getX(i),y=a.getY(i),z=a.getZ(i),r=Math.hypot(x,z);if(r<.002)continue;const th=Math.atan2(x,z),u=(y-y0)/(y1-y0||1);let k=1;
       if(o.folds){const w=o.foldW?o.foldW(u):(1-u);k+=o.amp*1.25*w*(Math.cos(o.folds*th+Math.sin(th*3)*.6)+.35*Math.cos(o.folds*2.3*th))}
@@ -600,7 +607,7 @@ function facet(g){g=g.toNonIndexed();g.computeVertexNormals();return g}
 function ext(pts,depth,bev=.02,o={}){const s=new T.Shape();s.moveTo(pts[0][0],pts[0][1]);
   if(o.smooth)s.splineThru(pts.slice(1).concat([pts[0]]).map(p=>V2(p[0],p[1])));else{for(let i=1;i<pts.length;i++)s.lineTo(pts[i][0],pts[i][1]);s.closePath()}
   if(o.holes)for(const h of o.holes){const p=new T.Path();p.moveTo(h[0][0],h[0][1]);for(let i=1;i<h.length;i++)p.lineTo(h[i][0],h[i][1]);p.closePath();s.holes.push(p)}
-  const g=new T.ExtrudeGeometry(s,{depth,bevelEnabled:bev>0,bevelThickness:bev,bevelSize:bev*.8,bevelSegments:o.bs||4,curveSegments:o.cs||40,steps:1});g.translate(0,0,-depth/2);g.computeVertexNormals();return g}
+  const g=new T.ExtrudeGeometry(s,{depth,bevelEnabled:bev>0,bevelThickness:bev,bevelSize:bev*.8,bevelSegments:Math.max(1,Math.round((o.bs||4)*(lite?.5:.75))),curveSegments:o.smooth?Math.max(2,Math.round((lite?90:200)/pts.length)):1,steps:1});g.translate(0,0,-depth/2);g.computeVertexNormals();return g}
 function tube(pts,r,o={}){const c=new T.CatmullRomCurve3(pts.map(p=>V3(p[0],p[1],p[2])));const g=new T.TubeGeometry(c,o.seg||32,r,o.rs||14,false);
   if(o.taper){const a=g.attributes.position,n=o.seg||32,rs=(o.rs||14)+1;const P=c.getSpacedPoints(n);for(let i=0;i<=n;i++){const f=1+(o.taper-1)*i/n;for(let j=0;j<rs;j++){const k=i*rs+j;const v=V3(a.getX(k),a.getY(k),a.getZ(k)).sub(P[i]).multiplyScalar(f).add(P[i]);a.setXYZ(k,v.x,v.y,v.z)}}g.computeVertexNormals()}
   return g}
@@ -766,8 +773,8 @@ let renderer;try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'h
 const GL2=!!renderer.capabilities.isWebGL2,MOB=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches;
 let QUAL=!GL2?0:(MOB||(navigator.hardwareConcurrency||8)<=4)?1:2;try{const qs=localStorage.getItem('cg_q');if(qs)QUAL=Math.max(0,Math.min(+qs,GL2?2:0))}catch(e){}
 const LITE=QUAL<2;
-renderer.setPixelRatio(Math.min(QUAL?2:1.5,window.devicePixelRatio||1));renderer.shadowMap.autoUpdate=false;
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.setPixelRatio(Math.min(QUAL>1?2:QUAL?1.5:1.25,window.devicePixelRatio||1));renderer.shadowMap.autoUpdate=false;
+renderer.shadowMap.enabled=!LITE;renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
 host.appendChild(renderer.domElement);
 const scene=new T.Scene();scene.background=new T.Color(0x04060d);scene.fog=new T.Fog(0x04060d,16,36);
@@ -1031,7 +1038,7 @@ const rtO={minFilter:T.LinearFilter,magFilter:T.LinearFilter,format:T.RGBAFormat
 let rtMain=null,rtHalf,rtA,rtB,rtQ1,rtQ2,rtR,rtD,pw=1,ph=1;
 function freeRT(){for(const r of[rtMain,rtHalf,rtA,rtB,rtQ1,rtQ2,rtR,rtD])if(r)r.dispose();rtMain=null}
 function sizePost(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;
-  renderer.setPixelRatio(Math.min(QUAL?2:1.5,window.devicePixelRatio||1));renderer.setSize(w,h,false);
+  renderer.setPixelRatio(Math.min(QUAL>1?2:QUAL?1.5:1.25,window.devicePixelRatio||1));renderer.setSize(w,h,false);
   const pr=renderer.getPixelRatio();pw=Math.round(w*pr);ph=Math.round(h*pr);freeRT();if(!QUAL)return;
   rtMain=new T.WebGLMultisampleRenderTarget(pw,ph,rtO);rtMain.samples=4;
   const hw=Math.max(1,pw>>1),hh=Math.max(1,ph>>1),qw=Math.max(1,pw>>2),qh=Math.max(1,ph>>2),N=()=>new T.WebGLRenderTarget(hw,hh,Object.assign({},rtO,{depthBuffer:false}));
@@ -1077,7 +1084,8 @@ function renderDepth(){const bg=scene.background;scene.background=null;scene.ove
 /* auto quality: step down once if the frame rate stays low */
 let ftAvg=1/60,ftN=0,lastDrop=0;
 function present(raw){
-  if(document.visibilityState==='visible'&&raw<.2){ftAvg+=(raw-ftAvg)*.03;ftN++;if(QUAL>0&&ftN>240&&ftAvg>(QUAL>1?.042:.058)&&performance.now()-lastDrop>8000){QUAL--;lastDrop=performance.now();ftN=0;sizePost()}}
+  if(document.visibilityState==='visible'&&raw<.2){ftAvg+=(raw-ftAvg)*.03;ftN++;if(QUAL>0&&ftN>(LITE?60:240)&&ftAvg>(QUAL>1?.042:.058)&&performance.now()-lastDrop>(LITE?2500:8000)){QUAL--;lastDrop=performance.now();ftN=0;sizePost()}
+    else if(QUAL===0&&ftN>60&&ftAvg>.09&&!R.slow){R.slow=true;window.dispatchEvent(new Event('cg3dslow'))}}
   if(!rtMain&&QUAL)sizePost();
   if(!rtMain){renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(null);renderer.render(scene,cam);return}
   const refl=QUAL>1&&rtR;reflU.rS.value=refl?.55:0;if(refl)renderRefl();
@@ -1096,7 +1104,7 @@ sizePost();
 /* per-frame */
 let last=performance.now(),time=0;
 const tmp=new T.Vector3();
-function frame(now){requestAnimationFrame(frame);step(now)}
+let lastF=0;function frame(now){requestAnimationFrame(frame);if(LITE&&now-lastF<30)return;lastF=now;step(now)}
 setInterval(()=>{const n=performance.now();if(n-last>300)step(n)},250);
 function step(now){
   const raw=Math.min(.25,(now-last)/1000),dt=Math.min(.05,raw);last=now;time+=dt;const gdt=raw*speed*(fast?6:1),pdt=Math.min(.05,gdt);
@@ -2125,6 +2133,8 @@ $('#tCine').addEventListener('click',()=>{st.cine=!st.cine;save();toggles()});
 $('#skip').addEventListener('click',()=>R3&&R3.skip());
 /* 3D is built after the page is on screen, in small steps, so a phone never freezes; the flat board plays meanwhile */
 let R3wait=!!window.THREE;
+/* if this device cannot keep the 3D hall smooth even at the lowest setting, fall back to the flat board instead of freezing */
+addEventListener('cg3dslow',()=>{if(st.view==='2d')return;st.view='2d';save();toggles();redraw();try{toast('Switched to the flat board','This device was struggling with the 3D hall. Tap 3D statues to try it again.')}catch(e){}});
 function start3D(){make3D($('#view3d'),i=>{ac();onSq(i)}).then(r=>{R3=r;R3wait=false;toggles();redraw()}).catch(e=>{console.warn('3D off',e);R3=null;R3wait=false;toggles()})}
 window.chessGymTap=i=>onSq(i);
 plLoad();toggles();stats();setTab(st.tab);if(R3wait)requestAnimationFrame(()=>setTimeout(start3D,60));setTimeout(()=>{try{achCheck()}catch(e){}},1800);
