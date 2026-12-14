@@ -1047,7 +1047,7 @@ function sizePost(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)retur
   if(QUAL>1){rtR=new T.WebGLRenderTarget(hw,hh,rtO);rtD=new T.WebGLRenderTarget(hw,hh,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,format:T.RGBAFormat})}}
 const fsCam=new T.OrthographicCamera(-1,1,1,-1,0,1),fsScene=new T.Scene(),fsQuad=new T.Mesh(new T.PlaneGeometry(2,2));fsQuad.frustumCulled=false;fsScene.add(fsQuad);
 const VS='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
-const SM=(fs,u)=>new T.ShaderMaterial({uniforms:u,vertexShader:VS,fragmentShader:fs,depthTest:false,depthWrite:false,toneMapped:false});
+const POSTM=[],SM=(fs,u)=>{const m=new T.ShaderMaterial({uniforms:u,vertexShader:VS,fragmentShader:fs,depthTest:false,depthWrite:false,toneMapped:false});POSTM.push(m);return m};
 function pass(m,t){fsQuad.material=m;renderer.setRenderTarget(t||null);renderer.render(fsScene,fsCam)}
 const mDown=SM('uniform sampler2D t;uniform vec2 px;varying vec2 vUv;void main(){vec3 c=texture2D(t,vUv+px*vec2(-.5,-.5)).rgb+texture2D(t,vUv+px*vec2(.5,-.5)).rgb+texture2D(t,vUv+px*vec2(-.5,.5)).rgb+texture2D(t,vUv+px*vec2(.5,.5)).rgb;gl_FragColor=vec4(c*.25,1.);}',{t:{value:null},px:{value:new T.Vector2()}});
 const mBright=SM('uniform sampler2D t;uniform vec2 px;uniform float thr;varying vec2 vUv;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i==1||i==3?.5:-.5,i>1?.5:-.5)*px;vec3 s=texture2D(t,vUv+o).rgb;s*=s;float l=max(s.r,max(s.g,s.b));c+=s*smoothstep(thr,thr+.3,l);}gl_FragColor=vec4(c*.25,1.);}',{t:{value:null},px:{value:new T.Vector2()},thr:{value:.6}});
@@ -1550,9 +1550,17 @@ R.bossWin=async o=>{
 };
 /* prepare the shaders one part of the hall at a time, so no single step freezes the page */
 DG.stage='preparing shaders';const warmP=['R','r','Q','q','K','k'].map((p,j)=>addPiece(p,j));for(const g of warmP)for(const o of g.userData.ol){o.visible=true}warmP[0].userData.ol[0].material=olS;
-{const kids=scene.children.filter(o=>!o.isLight);for(const o of kids)scene.remove(o);for(const o of kids){scene.add(o);try{renderer.compile(scene,cam)}catch(e){}await idle()}}
+/* hand every shader to the browser at once without waiting on each link (that wait is what froze Windows and phones);
+   with KHR_parallel_shader_compile the browser builds them in the background while the page stays responsive */
+{const gl=renderer.getContext(),PSC_=gl.getExtension('KHR_parallel_shader_compile');renderer.debug.checkShaderErrors=false;
+ try{renderer.compile(scene,cam);for(const m of POSTM){fsQuad.material=m;renderer.compile(fsScene,fsCam)}}catch(e){}
+ if(PSC_){const t0=performance.now();while(performance.now()-t0<30000){let done=true;for(const p of renderer.info.programs)if(!gl.getProgramParameter(p.program,PSC_.COMPLETION_STATUS_KHR)){done=false;break}if(done)break;await idle()}}
+ DG.shaders=renderer.info.programs.length+(PSC_?' parallel':' serial');renderer.debug.checkShaderErrors=true}
 /* first plain draw (uploads textures, fills the shadow map), then the picture pipeline, each in its own step */
-try{renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(null);renderer.render(scene,cam)}catch(e){}await idle();try{present(0)}catch(e){}await idle();for(const g of warmP)removePiece(g);
+DG.stage='first draw';
+{const units=[];for(const k of scene.children){if(k.isLight)continue;if(k===pieces)units.push(...k.children);else units.push(k)}
+ const was=units.map(o=>o.visible);for(let i=0;i<units.length;i++){units.forEach((o,j)=>o.visible=j===i&&was[j]);if(!was[i])continue;try{renderer.shadowMap.needsUpdate=true;present(0)}catch(e){}await idle()}
+ units.forEach((o,j)=>o.visible=was[j]);try{present(0)}catch(e){}await idle()}for(const g of warmP)removePiece(g);
 DG.stage='running';
 requestAnimationFrame(frame);
 return R;
